@@ -8,6 +8,7 @@ import {
 } from '@molecular-motion/react';
 import { EXAMPLES, PROTEIN_VISUALS, type Example } from './examples';
 import { Logo } from './Logo';
+import { MovieButton } from './movie/MovieButton';
 import { ShareButton } from './ShareButton';
 import { openShare, type SharedMechanism } from './share';
 import './styles.css';
@@ -214,9 +215,10 @@ function MechanismPage({ example }: { example: Example }) {
         <p>Step {player.stepIndex + 1}/{player.length}</p>
         <h2>{snapshot.step.title}</h2>
         {snapshot.step.summary && <span>{snapshot.step.summary}</span>}
-        <div className="viewer__export" role="group" aria-label="Share or download this step">
+        <div className="viewer__export" role="group" aria-label="Share or download">
           <ShareButton definition={example.definition} source={example.source} stepIndex={player.stepIndex} examples={EXAMPLES} />
           <ExportButtons snapshot={snapshot} proteinVisuals={example.proteinVisuals} reservation={reservation} />
+          <MovieButton definition={example.definition} download={download} />
         </div>
       </header>
       <MechanismStage
@@ -293,7 +295,10 @@ function PlaygroundEditor({ initial, shared, save }: { initial: SharedMechanism;
         <h1>{shared ? result.definition?.mechanism.name ?? 'Shared mechanism' : 'Playground'}</h1>
         <p>{shared ? 'You’re editing a copy. Share again to send your changes.' : 'Edit a mechanism in YAML and watch the visualization update.'}</p>
       </div>
-      <ShareButton definition={result.definition} source={source} stepIndex={stepIndex} examples={EXAMPLES} />
+      <div className="playground__actions">
+        <MovieButton definition={result.definition} download={download} />
+        <ShareButton definition={result.definition} source={source} stepIndex={stepIndex} examples={EXAMPLES} />
+      </div>
       {!shared && <div className="segmented" role="group" aria-label="Start from example">
         {EXAMPLES.map(example => <button key={example.id} type="button" aria-pressed={source === example.source} onClick={() => {
           setRevision(previous => previous + 1);
