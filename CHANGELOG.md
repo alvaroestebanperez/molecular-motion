@@ -6,6 +6,7 @@ Before `1.0` the schema is not stable. A new `schemaVersion` may arrive in a min
 
 ## Unreleased
 
+- The [Molecular Motion wiki](https://github.com/alvaroestebanperez/molecular-motion/wiki) includes a first animation, classroom exercises, a YAML walkthrough and guides for exporting, embedding and developing figures.
 - The community gallery at `/examples/` lets visitors filter mechanisms, play them, edit or download the YAML and copy a link or iframe. Each example file generates a preview and a page with author credit and scientific references.
 - The player exposes selectable actors to assistive technology and keeps the auto-play switch labelled on narrow screens.
 

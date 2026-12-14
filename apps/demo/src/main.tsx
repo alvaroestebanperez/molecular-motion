@@ -135,7 +135,7 @@ function Header({ route, theme, onTheme }: { route: Route; theme: Theme; onTheme
       <a href="#/visual-language" aria-current={route.page === 'visual-language' ? 'page' : undefined}>Visual language</a>
       <a href="#/playground" aria-current={route.page === 'playground' ? 'page' : undefined}>Playground</a>
       <a href="/examples/">Gallery</a>
-      <a href={`${REPOSITORY}#readme`} target="_blank" rel="noreferrer">Documentation</a>
+      <a href={`${REPOSITORY}/wiki`} target="_blank" rel="noreferrer">Documentation</a>
     </nav>
     <div className="site-header__tools">
       <ThemeSwitch theme={theme} onChange={onTheme} />
