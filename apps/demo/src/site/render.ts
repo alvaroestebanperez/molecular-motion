@@ -325,7 +325,7 @@ ${paragraphs(page.representation)}
 ${code(excerpt(page, mechanism.source), `From examples/${file}`)}
 <p>That is part of <a href="${REPOSITORY}/blob/main/examples/${file}">the complete file</a>. Showing it on a page takes a few lines:</p>
 ${code(REACT_USAGE(file), 'Figure.tsx')}
-<p><a href="${DOCS}/language.md">The language</a> describes actors, sites and coordinates, and <a href="${DOCS}/actions.md">Actions</a> lists every action used here. To change this mechanism and see the result, paste the file into the <a href="/app/#/playground">playground</a>.</p>
+<p><a href="${DOCS}/language.md">The language</a> describes actors, sites and coordinates, and <a href="${DOCS}/actions.md">Actions</a> lists every action used here. <a href="/app/#/playground/example/${definition.mechanism.id}/${page.poster}">Edit this example in the playground</a> to try a change and share your version.</p>
 </section>
 
 ${definition.references.length ? `<section aria-labelledby="references">
