@@ -3,10 +3,10 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { compileMechanism } from '@molecular-motion/core';
 import { parseMechanism } from '@molecular-motion/core/yaml';
-import { EXAMPLE_PAGES, MECHANISMS, QUICK_START, SITE, USE_CASES, VIEWER_ONLY } from '../src/site/pages';
+import { EXAMPLE_PAGES, MECHANISMS, QUICK_START, SITE, USE_CASES } from '../src/site/pages';
 import { renderSite, yamlEntry } from '../src/site/render';
 
-const files = renderSite({ css: '/assets/site.css', player: '/assets/embed.js' });
+const files = renderSite({ css: '/assets/site.css', player: '/assets/embed.js', gallery: '/assets/gallery.js' });
 const pages = files.filter(file => file.path.endsWith('.html'));
 const pathOf = (file: { path: string }) => `/${file.path.replace(/index\.html$/, '')}`;
 const all = (text: string, pattern: RegExp) => [...text.matchAll(pattern)].map(match => match[1]!);
@@ -21,11 +21,12 @@ describe('static site', () => {
     const { content } = page;
     const title = all(content, /<title>([^<]*)<\/title>/g);
     expect(title).toHaveLength(1);
-    expect(title[0]!.length).toBeLessThanOrEqual(70);
+    const textLength = (value: string) => value.replace(/&(?:amp|lt|gt|quot);/g, 'x').length;
+    expect(textLength(title[0]!)).toBeLessThanOrEqual(70);
     const description = all(content, /<meta name="description" content="([^"]*)">/g);
     expect(description).toHaveLength(1);
-    expect(description[0]!.length).toBeGreaterThan(70);
-    expect(description[0]!.length).toBeLessThanOrEqual(160);
+    expect(textLength(description[0]!)).toBeGreaterThan(70);
+    expect(textLength(description[0]!)).toBeLessThanOrEqual(160);
     expect(all(content, /<link rel="canonical" href="([^"]*)">/g)).toEqual([`${SITE}${pathOf(page)}`]);
     expect(all(content, /<meta property="og:url" content="([^"]*)">/g)).toEqual([`${SITE}${pathOf(page)}`]);
     expect(content).not.toMatch(/noindex/);
@@ -57,7 +58,7 @@ describe('static site', () => {
   });
 
   it('links only to pages that exist, with their trailing slash', () => {
-    const known = new Set([...pages.map(pathOf), '/app/', '/assets/site.css']);
+    const known = new Set([...files.map(pathOf), '/app/', '/assets/site.css']);
     const mechanisms = new Set(Object.keys(MECHANISMS));
     for (const { content } of pages) {
       for (const href of all(content, /href="(\/[^"]*)"/g)) {
@@ -100,14 +101,14 @@ describe('static site', () => {
       expect(definition.steps.map(step => step.id)).toContain(page.poster);
       const html = pages.find(item => pathOf(item) === `/examples/${page.slug}/`)!.content;
       expect(html).toContain(`href="/app/#/playground/example/${definition.mechanism.id}/${page.poster}"`);
-      for (const id of page.excerpt.actors) expect(source).toContain(yamlEntry(source, 'actors', id));
-      for (const id of page.excerpt.steps) expect(yamlEntry(source, 'steps', id)).toMatch(/\n {4}actions:/);
+      for (const id of page.excerpt?.actors ?? []) expect(source).toContain(yamlEntry(source, 'actors', id));
+      for (const id of page.excerpt?.steps ?? []) expect(yamlEntry(source, 'steps', id)).toMatch(/\n {4}actions:/);
       expect(existsSync(repository(`examples/${definition.mechanism.id}.yaml`))).toBe(true);
     }
   });
 
   it('gives every mechanism of the viewer a way in from the site', () => {
-    const linked = new Set([...EXAMPLE_PAGES.map(page => page.mechanism), ...VIEWER_ONLY.map(item => item.mechanism)]);
+    const linked = new Set(EXAMPLE_PAGES.map(page => page.mechanism));
     expect([...linked].sort()).toEqual(Object.keys(MECHANISMS).sort());
     for (const item of USE_CASES) if (item.href) expect(item.href).toMatch(/^\/(examples\/[a-z-]+\/|app\/#\/mechanisms\/[a-z0-9-]+)$/);
   });

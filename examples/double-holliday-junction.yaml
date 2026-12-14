@@ -1,3 +1,6 @@
+# @author Álvaro Esteban Pérez
+# @category DNA repair
+# @poster ligation
 schemaVersion: 7
 mechanism:
   id: double-holliday-junction
@@ -65,3 +68,8 @@ steps:
     actions:
       - { type: reconnect-strands, target: dna.hj-left, with: sister.hj-left }
       - { type: reconnect-strands, target: dna.hj-right, with: sister.hj-right }
+
+references:
+  - id: ref-25183833
+    pmid: "25183833"
+    citation: "Holliday junction resolvases"

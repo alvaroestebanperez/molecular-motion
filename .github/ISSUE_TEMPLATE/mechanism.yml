@@ -1,0 +1,40 @@
+name: Submit a mechanism
+description: Propose a mechanism for the Molecular Motion community gallery.
+title: "[Gallery] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A short explanation and a source are enough to get started. Maintainers review proposals before publication.
+        This issue is public. Remove private notes from YAML and playground links, including comments.
+  - type: input
+    id: mechanism
+    attributes:
+      label: Mechanism and category
+      placeholder: "Mismatch repair (DNA repair)"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What should the figure show?
+      description: List the main actors and steps in order. Which change is hardest to explain with a static figure?
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Scientific references
+      description: Include a PMID, DOI, Reactome ID or link to a paper or review supporting the steps.
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Playground link or YAML
+      description: If you have a draft, paste the link or the YAML here.
+  - type: input
+    id: credit
+    attributes:
+      label: Public credit
+      description: How would you like to be credited? A public handle is fine.

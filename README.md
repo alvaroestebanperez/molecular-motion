@@ -4,7 +4,7 @@
 
 **Turn YAML into animated molecular biology diagrams.**
 
-[Try the playground](https://molecular-motion.alvaroesteban.dev/app/#/playground) · [Explore seven examples](#examples) · [Embed](#embed-a-figure) · [Install](#install) · [Documentation](#documentation)
+[Try the playground](https://molecular-motion.alvaroesteban.dev/app/#/playground) · [Community gallery](https://molecular-motion.alvaroesteban.dev/examples/) · [Embed](#embed-a-figure) · [Install](#install) · [Documentation](#documentation)
 
 <a href="https://molecular-motion.alvaroesteban.dev/examples/dna-repair/"><img src="docs/assets/molecular-motion.gif" width="960" alt="Four steps of DNA repair. As the corresponding YAML is highlighted, PARP1 binds a break in DNA, a PAR chain grows and XRCC1 arrives."></a>
 
@@ -62,6 +62,8 @@ If your site restricts frames with a Content Security Policy, allow `https://mol
 
 ## Examples
 
+Browse the [community gallery](https://molecular-motion.alvaroesteban.dev/examples/) by topic, molecule or author. Play a figure, edit its YAML, share it or embed it on your site. [Contribute your own mechanism](CONTRIBUTING.md#contribute-a-mechanism) with one YAML file.
+
 | Open in the viewer | What to watch | Source |
 | --- | --- | --- |
 | [DNA repair](https://molecular-motion.alvaroesteban.dev/app/#/mechanisms/parp1-ssb-repair) | Follow PARP1 from a DNA break to repair. | [YAML](examples/parp1-ssb-repair.yaml) · [Walkthrough](https://molecular-motion.alvaroesteban.dev/examples/dna-repair/) |
@@ -69,8 +71,8 @@ If your site restricts frames with a Content Security Policy, allow `https://mol
 | [EGFR signalling](https://molecular-motion.alvaroesteban.dev/app/#/mechanisms/egfr-dimerization) | Follow two receptors as they bind their ligands and form a dimer. | [YAML](examples/egfr-dimerization.yaml) · [Walkthrough](https://molecular-motion.alvaroesteban.dev/examples/membrane-receptor/) |
 | [Homologous recombination](https://molecular-motion.alvaroesteban.dev/app/#/mechanisms/homologous-recombination) | See proteins coat DNA and a strand invade another duplex. | [YAML](examples/homologous-recombination.yaml) · [Walkthrough](https://molecular-motion.alvaroesteban.dev/examples/protein-dna-interaction/) |
 | [cGAS–STING](https://molecular-motion.alvaroesteban.dev/app/#/mechanisms/cgas-sting) | Follow a signal from the cytoplasm to the nucleus. | [YAML](examples/cgas-sting.yaml) · [Walkthrough](https://molecular-motion.alvaroesteban.dev/examples/cell-signaling/) |
-| [p53–MDM2](https://molecular-motion.alvaroesteban.dev/app/#/mechanisms/p53-mdm2-feedback) | Step through a negative feedback loop. | [YAML](examples/p53-mdm2-feedback.yaml) |
-| [Double Holliday junction](https://molecular-motion.alvaroesteban.dev/app/#/mechanisms/double-holliday-junction) | Trace which strands connect after a crossover. | [YAML](examples/double-holliday-junction.yaml) |
+| [p53–MDM2](https://molecular-motion.alvaroesteban.dev/app/#/mechanisms/p53-mdm2-feedback) | Step through a negative feedback loop. | [YAML](examples/p53-mdm2-feedback.yaml) · [Walkthrough](https://molecular-motion.alvaroesteban.dev/examples/p53-mdm2-feedback/) |
+| [Double Holliday junction](https://molecular-motion.alvaroesteban.dev/app/#/mechanisms/double-holliday-junction) | Trace which strands connect after a crossover. | [YAML](examples/double-holliday-junction.yaml) · [Walkthrough](https://molecular-motion.alvaroesteban.dev/examples/double-holliday-junction/) |
 
 ## Install
 
@@ -347,7 +349,7 @@ npm run dev
 
 ## Contributing
 
-- **Teach or study biology?** [Suggest a mechanism](https://github.com/alvaroestebanperez/molecular-motion/issues/new) with a reference, the key steps and the part that is hard to explain in a static figure.
+- **Teach or study biology?** [Submit a mechanism](https://github.com/alvaroestebanperez/molecular-motion/issues/new?template=mechanism.yml) with a reference, the key steps and the part that is hard to explain in a static figure.
 - **Found a scientific error?** Include the example, step and a primary source or review in your report.
 - **Write code?** See [CONTRIBUTING.md](CONTRIBUTING.md) and run `npm run check` before opening a pull request.
 
@@ -357,7 +359,7 @@ npm run dev
 - [x] Deterministic, seekable mechanism state
 - [x] Automatic SVG layout with manual position overrides
 - [x] Keyboard-accessible React player with reduced-motion support
-- [x] Live YAML editor with seven examples
+- [x] Live YAML editor and searchable community gallery
 - [x] Sequential and parallel action groups within a step
 - [x] Extensible action registry, compartments, and typed actor state
 - [x] Nucleic-acid coordinates, strand polarity, resection, synthesis and unwinding ([RFC 0004](docs/rfcs/0004-nucleic-acid-geometry.md))

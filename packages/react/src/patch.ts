@@ -16,6 +16,9 @@ export function patchSvg(container: HTMLElement, markup: string, options: { keep
   const next = template.content.firstElementChild;
   const current = container.firstElementChild;
   if (!next) { container.replaceChildren(); return; }
+  // Unlike an exported image, the player's figure can contain selectable actors.
+  // A group keeps their buttons reachable in the accessibility tree.
+  if (markup.includes('role="button"')) next.setAttribute('role', 'group');
   if (!current || current.tagName !== next.tagName || current.getAttribute('viewBox') !== next.getAttribute('viewBox')) {
     container.replaceChildren(document.importNode(next, true));
     return;

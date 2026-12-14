@@ -6,6 +6,9 @@ Before `1.0` the schema is not stable. A new `schemaVersion` may arrive in a min
 
 ## Unreleased
 
+- The community gallery at `/examples/` lets visitors filter mechanisms, play them, edit or download the YAML and copy a link or iframe. Each example file generates a preview and a page with author credit and scientific references.
+- The player exposes selectable actors to assistive technology and keeps the auto-play switch labelled on narrow screens.
+
 - The viewer and playground export a whole mechanism or a range of steps as a looping GIF or silent video (MP4 or WebM, depending on browser support). Choose the time per step, theme and optional step titles. Rendering runs locally and can be cancelled.
 
 - **Share → Embed** generates an iframe for an example or edited YAML. The standalone player supports a starting step, light and dark themes, optional controls and autoplay that respects reduced motion.

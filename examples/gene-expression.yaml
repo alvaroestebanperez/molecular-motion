@@ -1,3 +1,6 @@
+# @author Álvaro Esteban Pérez
+# @category Gene expression
+# @poster elongation
 schemaVersion: 7
 mechanism:
   id: gene-expression
@@ -124,3 +127,8 @@ steps:
     actions:
       - { type: translocate, actor: pre-mrna, to: cytoplasm }
       - { type: occupy, actor: ribosome, target: pre-mrna.upstream }
+
+references:
+  - id: ref-19239890
+    pmid: "19239890"
+    citation: "The spliceosome: design principles of a dynamic RNP machine"
