@@ -61,7 +61,7 @@ function site(): Plugin {
       server.middlewares.use(async (request, response, next) => {
         try {
           const path = (request.url ?? '/').split('?')[0]!.slice(1);
-          if (path.startsWith('app/') || !(path === '' || path.endsWith('/') || SITE_FILES.includes(path))) return next();
+          if (path.startsWith('app/') || path.startsWith('embed/') || !(path === '' || path.endsWith('/') || SITE_FILES.includes(path))) return next();
           const { renderSite } = await server.ssrLoadModule(SITE_MODULE) as SiteModule;
           const file = renderSite({ css: `/${SITE_CSS}`, player: '/src/embed.tsx' }).find(item => item.path === (path === '' || path.endsWith('/') ? `${path}index.html` : path));
           if (!file) return next();
@@ -90,8 +90,8 @@ export default defineConfig({
   resolve: { alias },
   build: {
     rollupOptions: {
-      // Two entries: the viewer, and the player the static pages load.
-      input: { app: 'app/index.html', embed: 'src/embed.tsx' },
+      // The standalone iframe and the script that hydrates static pages are separate entries.
+      input: { app: 'app/index.html', frame: 'embed/index.html', embed: 'src/embed.tsx' },
     },
   },
 });

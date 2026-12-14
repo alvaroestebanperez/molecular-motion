@@ -2,35 +2,17 @@ import { StrictMode, useCallback, useEffect, useMemo, useRef, useState, type Key
 import { createRoot } from 'react-dom/client';
 import { compileMechanism, MechanismValidationError, type MechanismSnapshot } from '@molecular-motion/core';
 import { parseMechanism } from '@molecular-motion/core/yaml';
-import { buildSvgScene, COMPOSED_COMPLEX_VISUAL, exportPng, exportSvg, mechanismReservation, type LayoutReservation, type ProteinActorVisuals } from '@molecular-motion/svg';
+import { buildSvgScene, exportPng, exportSvg, mechanismReservation, type LayoutReservation, type ProteinActorVisuals } from '@molecular-motion/svg';
 import {
   MechanismStage, MolecularMechanism, PlaybackControls, StepDetails, StepThumbnails, StepTimeline, VisualVocabulary, useMechanismPlayer, useMolecularMotionStyles,
 } from '@molecular-motion/react';
-import parpSource from '../../../examples/parp1-ssb-repair.yaml?raw';
-import hrSource from '../../../examples/homologous-recombination.yaml?raw';
-import egfrSource from '../../../examples/egfr-dimerization.yaml?raw';
-import p53Source from '../../../examples/p53-mdm2-feedback.yaml?raw';
-import cgasSource from '../../../examples/cgas-sting.yaml?raw';
-import geneExpressionSource from '../../../examples/gene-expression.yaml?raw';
-import dhjSource from '../../../examples/double-holliday-junction.yaml?raw';
+import { EXAMPLES, PROTEIN_VISUALS, type Example } from './examples';
+import { Logo } from './Logo';
 import { ShareButton } from './ShareButton';
-import { openShare, type SharedMechanism, type ShareExample } from './share';
+import { openShare, type SharedMechanism } from './share';
 import './styles.css';
 
 const REPOSITORY = 'https://github.com/alvaroestebanperez/molecular-motion';
-
-interface Example extends ShareExample { proteinVisuals?: ProteinActorVisuals }
-/**
- * Presentation choices of this demo, by mechanism and actor id. They are not part of the mechanism
- * files: the proteasome stays one generic complex actor, drawn here as a composed barrel with two caps.
- */
-const PROTEIN_VISUALS: Record<string, ProteinActorVisuals> = {
-  'p53-mdm2-feedback': { proteasome: COMPOSED_COMPLEX_VISUAL },
-};
-const EXAMPLES: Example[] = [parpSource, hrSource, egfrSource, p53Source, cgasSource, geneExpressionSource, dhjSource].map(source => {
-  const definition = parseMechanism(source);
-  return { id: definition.mechanism.id, source, definition, proteinVisuals: PROTEIN_VISUALS[definition.mechanism.id] };
-});
 
 // ---- Hash routing ----
 
@@ -77,13 +59,6 @@ function useTheme(): [Theme, (theme: Theme) => void] {
 }
 
 // ---- Header ----
-
-function Logo() {
-  return <svg className="logo" viewBox="0 0 32 32" aria-hidden="true">
-    <path d="M9 21 16 9l8 13M9 21h15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-    <circle cx="16" cy="8.5" r="4.5" fill="currentColor" /><circle cx="8" cy="22" r="4" fill="currentColor" opacity=".75" /><circle cx="24.5" cy="22.5" r="5" fill="currentColor" opacity=".9" />
-  </svg>;
-}
 
 function ThemeSwitch({ theme, onChange }: { theme: Theme; onChange: (theme: Theme) => void }) {
   return <div className="theme-switch" role="group" aria-label="Color theme">
@@ -240,7 +215,7 @@ function MechanismPage({ example }: { example: Example }) {
         <h2>{snapshot.step.title}</h2>
         {snapshot.step.summary && <span>{snapshot.step.summary}</span>}
         <div className="viewer__export" role="group" aria-label="Share or download this step">
-          <ShareButton source={example.source} stepIndex={player.stepIndex} examples={EXAMPLES} />
+          <ShareButton definition={example.definition} source={example.source} stepIndex={player.stepIndex} examples={EXAMPLES} />
           <ExportButtons snapshot={snapshot} proteinVisuals={example.proteinVisuals} reservation={reservation} />
         </div>
       </header>
@@ -318,7 +293,7 @@ function PlaygroundEditor({ initial, shared, save }: { initial: SharedMechanism;
         <h1>{shared ? result.definition?.mechanism.name ?? 'Shared mechanism' : 'Playground'}</h1>
         <p>{shared ? 'You’re editing a copy. Share again to send your changes.' : 'Edit a mechanism in YAML and watch the visualization update.'}</p>
       </div>
-      <ShareButton source={source} stepIndex={stepIndex} examples={EXAMPLES} disabled={!result.definition} />
+      <ShareButton definition={result.definition} source={source} stepIndex={stepIndex} examples={EXAMPLES} />
       {!shared && <div className="segmented" role="group" aria-label="Start from example">
         {EXAMPLES.map(example => <button key={example.id} type="button" aria-pressed={source === example.source} onClick={() => {
           setRevision(previous => previous + 1);

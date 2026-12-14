@@ -36,6 +36,21 @@ it('shares a step, edits a copy and keeps independent drafts across hash navigat
   await act(async () => { find('.share-dialog__link button').click(); });
   expect(write).toHaveBeenCalledWith(short);
   expect(find('dialog [role=status]').textContent).toBe('Link copied.');
+  click('dialog .segmented button:last-child');
+  const code = () => find<HTMLTextAreaElement>('dialog textarea').value;
+  expect(code()).toContain('/embed/#/gene-expression/elongation');
+  await act(async () => {
+    const select = find<HTMLSelectElement>('dialog select');
+    select.value = '3';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  click('dialog input[type=checkbox]');
+  expect(code()).toContain('/embed/?controls=0#/gene-expression/release');
+  await act(async () => { find('.share-dialog__link button').click(); });
+  expect(write).toHaveBeenLastCalledWith(code());
+  expect(find('dialog [role=status]').textContent).toBe('Code copied.');
+  await act(async () => { find('dialog .segmented button:first-child').click(); });
+  expect(link()).toBe(short);
 
   await navigate('#/playground');
   click('.mm-scrubber__track li:nth-child(3) button');
@@ -55,6 +70,10 @@ it('shares a step, edits a copy and keeps independent drafts across hash navigat
   await act(async () => { find('.share-dialog__link button').click(); });
   expect(find('dialog [role=status]').textContent).toContain('manually');
   expect(document.activeElement).toBe(find('dialog input'));
+  click('dialog .segmented button:last-child');
+  expect(code()).toContain('/embed/#/share/v1/');
+  await act(async () => { find('.share-dialog__link button').click(); });
+  expect(document.activeElement).toBe(find('dialog textarea'));
 
   await navigate(new URL(custom).hash);
   await vi.waitFor(() => expect(editor()?.value).toBe(modified));

@@ -1,0 +1,37 @@
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.4 system-ui, sans-serif; color: var(--mm-ui-ink); }
+main {
+  display: flex; flex-direction: column; height: 100dvh; min-height: 320px;
+  background: var(--mm-ui-surface); border: 1px solid var(--mm-ui-line); border-radius: 14px;
+}
+header, footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+header { padding: 12px 18px; }
+header div { min-width: 0; }
+header p, h1 { margin: 0; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+header p { color: var(--mm-ui-muted); font-size: 13px; }
+h1 { font-size: clamp(17px, 3vw, 21px); letter-spacing: -.02em; }
+header span {
+  flex: none; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums;
+  background: var(--mm-ui-accent-soft); color: var(--mm-ui-accent); padding: 5px 10px; border-radius: 20px;
+}
+main .mm-stage { flex: 1; min-height: 0; border-block: 1px solid var(--mm-ui-line); border-radius: 0; }
+main .mm-stage .mm-svg { height: 100%; overflow: hidden; }
+main .mm-controls { padding: 10px 16px; }
+main .mm-scrubber__track { gap: 8px; overflow-x: auto; padding: 8px 6px; }
+main .mm-scrubber { padding-top: 0; }
+main .mm-scrubber__count { display: none; }
+main > [role=status] { padding: 8px 16px; max-height: 18vh; overflow: auto; overflow-wrap: anywhere; }
+.pause { align-self: center; padding: 6px 14px; margin: 5px; background: var(--mm-ui-accent-soft); color: var(--mm-ui-accent); border-radius: 10px; border: 0; cursor: pointer; }
+footer { border-top: 1px solid var(--mm-ui-line); padding: 8px 16px; font-size: 12px; font-weight: 500; }
+a { color: var(--mm-ui-accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+footer a:first-child { display: flex; gap: 5px; align-items: center; color: var(--mm-ui-muted); }
+.logo { width: 20px; height: 20px; color: var(--mm-ui-accent); }
+.message { margin: auto; text-align: center; padding: 16px; }
+@media (max-width: 640px) {
+  main .mm-controls { justify-content: center; padding: 6px 10px; }
+  main .mm-scrubber { margin: 0; }
+  main .mm-controls__play { width: 38px; height: 38px; }
+  header, footer { padding: 8px 12px; }
+}
+@media (max-width: 380px) { footer span { display: none; } }

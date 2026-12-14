@@ -4,7 +4,7 @@
 
 **Turn YAML into animated molecular biology diagrams.**
 
-[Try the playground](https://molecular-motion.alvaroesteban.dev/app/#/playground) · [Explore seven examples](#examples) · [Install](#install) · [Documentation](#documentation)
+[Try the playground](https://molecular-motion.alvaroesteban.dev/app/#/playground) · [Explore seven examples](#examples) · [Embed](#embed-a-figure) · [Install](#install) · [Documentation](#documentation)
 
 <a href="https://molecular-motion.alvaroesteban.dev/examples/dna-repair/"><img src="docs/assets/molecular-motion.gif" width="960" alt="Four steps of DNA repair. As the corresponding YAML is highlighted, PARP1 binds a break in DNA, a PAR chain grows and XRCC1 arrives."></a>
 
@@ -34,6 +34,31 @@ The [viewer](https://molecular-motion.alvaroesteban.dev/app/) includes step expl
 Recipients can edit their own copy and share a new link. Navigating inside the app keeps each draft in memory until you reload or close the tab.
 
 Custom links need browser support for gzip streams. They allow up to 64 KiB before compression and 16,384 encoded characters, 128 actor instances and 256 steps. Use literal colours and avoid YAML aliases. If a messaging app truncates a long link, send the YAML file instead.
+
+## Embed a figure
+
+Choose **Share → Embed** in the [viewer](https://molecular-motion.alvaroesteban.dev/app/) or playground. Pick the starting step, theme and playback options, then choose **Copy code**. Paste the iframe into any page that accepts HTML. The host page needs no JavaScript dependencies.
+
+```html
+<iframe
+  title="Gene expression and splicing"
+  src="https://molecular-motion.alvaroesteban.dev/embed/#/gene-expression/elongation"
+  width="100%" height="500" loading="lazy"
+  style="border: 0; border-radius: 14px"
+></iframe>
+```
+
+[Preview this player](https://molecular-motion.alvaroesteban.dev/embed/#/gene-expression/elongation). For a built-in example, use `#/mechanism-id/step-id` or omit the step ID to start at the beginning. Custom embeds use the same compressed, readable YAML as [shared links](#share-a-mechanism). The **Edit** link opens an independent copy at the authored starting step.
+
+Put display options before the fragment, as in `/embed/?theme=dark&autoplay=1#/gene-expression`.
+
+| Option | Behaviour |
+| --- | --- |
+| `theme=light` or `theme=dark` | Force a theme. By default the player follows the preferred colour scheme. |
+| `autoplay=1` | Start playback unless the reader prefers reduced motion. The default is paused. |
+| `controls=0` | Hide the toolbar. With autoplay enabled, a play/pause button remains available. |
+
+If your site restricts frames with a Content Security Policy, allow `https://molecular-motion.alvaroesteban.dev/embed/` in `frame-src`.
 
 ## Examples
 
@@ -334,6 +359,7 @@ npm run dev
 - [x] Review-figure SVG language: helix with depth, molecular surfaces, lesion states, PAR chains, callouts
 - [x] Dashboard viewer: timeline, animated stage, step details, thumbnails, light/dark themes
 - [x] Share editable mechanisms at a specific step by URL
+- [x] Embed interactive figures in HTML with an iframe
 - [ ] Camera actions and scene-anchored annotations
 - [ ] Themes and renderer/action plugin APIs
 - [ ] Framework-agnostic Web Component
