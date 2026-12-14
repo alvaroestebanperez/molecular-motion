@@ -18,7 +18,7 @@ describe('mechanism links', () => {
   });
 
   it.each(examples)('round trips the edited $id source and step without an example catalog', async example => {
-    const doc = { source: example.source + '\n# β — 5′ 🧬 /?#\r\n', stepIndex: 2 };
+    const doc = { source: example.source + '\n# β — 5′ 🧬 /?#\r\n', stepIndex: Math.min(2, example.definition.steps.length - 1) };
     const link = await shareUrl(doc, examples, base);
     expect(link).toMatch(/^https:\/\/example\.test\/app\/#\/playground\/share\/v1\/[\w-]+$/);
     expect(await openShare(path(link), [])).toEqual(doc);

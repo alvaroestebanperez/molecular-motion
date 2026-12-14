@@ -8,6 +8,25 @@ Thank you for helping make molecular mechanisms easier to communicate, inspect, 
 - For scientific corrections, include a primary source or review supporting the change.
 - For new actions or actor types, describe the biological concept independently of its visual treatment.
 
+## Contribute a mechanism
+
+Have an idea? [Submit a mechanism](https://github.com/alvaroestebanperez/molecular-motion/issues/new?template=mechanism.yml) with the key steps and a scientific source. You can include a [playground](https://molecular-motion.alvaroesteban.dev/app/#/playground) link. Issues and contributions are public, so remove private notes, including YAML comments.
+
+To contribute a working example, open a pull request adding **one file** at `examples/<mechanism-id>.yaml`. Start from [an existing example](examples/gene-expression.yaml). Put these three comments before the YAML document, replacing the values with yours.
+
+```yaml
+# @author Your public name or handle
+# @category Gene expression
+# @poster elongation
+```
+
+- Match `mechanism.id` to the filename without `.yaml`. Use lowercase letters, digits and hyphens. The ID `share` is reserved.
+- Reuse a category where possible. Current categories include DNA repair, Cell signalling, Gene expression and Protein regulation.
+- Choose an existing step ID for the preview. Use letters, digits, underscores and hyphens in step IDs.
+- Give the mechanism a descriptive name. Include at least one source in the top-level `references` list with a `pmid`, `doi`, `reactome` or `url`. Note any simplifications in the description.
+
+The site builds the [gallery](https://molecular-motion.alvaroesteban.dev/examples/), preview, individual page and viewer entry from the same file. Check the figure locally at `/examples/` with `npm run dev`. Run `npm test -- apps/demo/test/gallery.test.ts` for focused checks. CI runs `npm run check` on each pull request, including rendering every step. Maintainers review the biology and sources before merging.
+
 ## Local development
 
 Requirements: Node.js 20 or newer and npm 10 or newer.

@@ -28,8 +28,8 @@ async function transform(bytes: Uint8Array<ArrayBuffer>, stream: CompressionStre
 }
 
 // Check external documents before the compiler expands copies or allocates snapshots.
-// The same checks on creation keep the playground from offering a link it cannot open.
-function checkDocument({ source, stepIndex }: SharedMechanism) {
+// Gallery submissions must also be safe to render and share from the playground.
+export function parseShareableSource(source: string) {
   const raw = parse(source, { maxAliasCount: 0 });
   if (!Array.isArray(raw?.actors) || !Array.isArray(raw?.steps)) throw new Error(INVALID);
   if (raw.steps.length > 256) throw new Error('Shared links support up to 256 steps.');
@@ -42,7 +42,11 @@ function checkDocument({ source, stepIndex }: SharedMechanism) {
       throw new Error('Use a hex, named, RGB or HSL colour to share this mechanism.');
     }
   }
-  const definition = validateMechanism(raw);
+  return validateMechanism(raw);
+}
+
+function checkDocument({ source, stepIndex }: SharedMechanism) {
+  const definition = parseShareableSource(source);
   if (!definition.steps[stepIndex]) throw new Error(INVALID);
   compileMechanism(definition);
 }

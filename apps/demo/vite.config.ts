@@ -43,7 +43,7 @@ const alias = {
 
 const SITE_MODULE = '/src/site/render.ts';
 const SITE_CSS = 'src/site/site.css';
-const CONTENT_TYPES: Record<string, string> = { html: 'text/html', xml: 'application/xml', txt: 'text/plain' };
+const CONTENT_TYPES: Record<string, string> = { html: 'text/html', xml: 'application/xml', txt: 'text/plain', svg: 'image/svg+xml', yaml: 'application/yaml' };
 const SITE_FILES = ['sitemap.xml', 'robots.txt', 'llms.txt'];
 type SiteModule = { renderSite(assets: SiteAssets): SiteFile[] };
 
@@ -58,12 +58,21 @@ function site(): Plugin {
     name: 'molecular-motion-site',
     configResolved(config) { root = config.root; },
     configureServer(server) {
+      // Reuse the generated files for all thumbnails on a page. Vite replaces the
+      // SSR module when any of its dependencies (including the YAML glob) changes.
+      let previous: SiteModule['renderSite'] | undefined;
+      let files: SiteFile[] = [];
       server.middlewares.use(async (request, response, next) => {
         try {
           const path = (request.url ?? '/').split('?')[0]!.slice(1);
-          if (path.startsWith('app/') || path.startsWith('embed/') || !(path === '' || path.endsWith('/') || SITE_FILES.includes(path))) return next();
+          const asset = /^examples\/[\w-]+\/(preview\.svg|[\w-]+\.yaml)$/.test(path);
+          if (path.startsWith('app/') || path.startsWith('embed/') || !(asset || path === '' || path.endsWith('/') || SITE_FILES.includes(path))) return next();
           const { renderSite } = await server.ssrLoadModule(SITE_MODULE) as SiteModule;
-          const file = renderSite({ css: `/${SITE_CSS}`, player: '/src/embed.tsx' }).find(item => item.path === (path === '' || path.endsWith('/') ? `${path}index.html` : path));
+          if (previous !== renderSite) {
+            files = renderSite({ css: `/${SITE_CSS}`, player: '/src/embed.tsx', gallery: '/src/gallery.ts' });
+            previous = renderSite;
+          }
+          const file = files.find(item => item.path === (path === '' || path.endsWith('/') ? `${path}index.html` : path));
           if (!file) return next();
           const extension = file.path.split('.').pop()!;
           response.setHeader('Content-Type', `${CONTENT_TYPES[extension]}; charset=utf-8`);
@@ -73,13 +82,15 @@ function site(): Plugin {
     },
     async generateBundle(_options, bundle) {
       const player = Object.values(bundle).find(file => file.type === 'chunk' && file.isEntry && file.name === 'embed');
+      const gallery = Object.values(bundle).find(file => file.type === 'chunk' && file.isEntry && file.name === 'gallery');
+      if (!gallery) throw new Error('Missing gallery script');
       if (!player) throw new Error('The player of the static pages (src/embed.tsx) is not in the bundle');
       const css = this.emitFile({ type: 'asset', name: 'site.css', source: readFileSync(`${root}/${SITE_CSS}`, 'utf8') });
       // A server only to load the module: it resolves the aliases and the `?raw` imports as the build does.
       const loader = await createServer({ configFile: false, root, resolve: { alias }, appType: 'custom', server: { middlewareMode: true, ws: false, hmr: false }, optimizeDeps: { noDiscovery: true } });
       try {
         const { renderSite } = await loader.ssrLoadModule(SITE_MODULE) as SiteModule;
-        for (const file of renderSite({ css: `/${this.getFileName(css)}`, player: `/${player.fileName}` })) this.emitFile({ type: 'asset', fileName: file.path, source: file.content });
+        for (const file of renderSite({ css: `/${this.getFileName(css)}`, player: `/${player.fileName}`, gallery: `/${gallery.fileName}` })) this.emitFile({ type: 'asset', fileName: file.path, source: file.content });
       } finally { await loader.close(); }
     },
   };
@@ -91,7 +102,7 @@ export default defineConfig({
   build: {
     rollupOptions: {
       // The standalone iframe and the script that hydrates static pages are separate entries.
-      input: { app: 'app/index.html', frame: 'embed/index.html', embed: 'src/embed.tsx' },
+      input: { app: 'app/index.html', frame: 'embed/index.html', embed: 'src/embed.tsx', gallery: 'src/gallery.ts' },
     },
   },
 });

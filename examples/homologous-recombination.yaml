@@ -1,3 +1,6 @@
+# @author Álvaro Esteban Pérez
+# @category DNA repair
+# @poster filament
 schemaVersion: 7
 
 mechanism:
@@ -340,3 +343,8 @@ steps:
         target: dna.break
       - { type: unbind, actor: pold }
       - { type: hide, actor: pold }
+
+references:
+  - id: ref-27893960
+    pmid: "27893960"
+    citation: "Eukaryotic DNA Polymerases in Homologous Recombination"

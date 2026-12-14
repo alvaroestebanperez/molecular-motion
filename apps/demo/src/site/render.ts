@@ -2,14 +2,14 @@
 // rendered to HTML at build time (vite.config.ts), with the figure of each mechanism already drawn, so
 // a reader or a crawler without JavaScript gets the whole page. The player replaces the figure when it loads.
 import { compileMechanism, type MechanismDefinition, type MechanismStep, type ReferenceDefinition } from '@molecular-motion/core';
-import { buildSvgScene, exportCss, exportSvg, mechanismReservation } from '@molecular-motion/svg';
+import { buildSvgScene, exportCss, exportSvg, mechanismReservation, THEME_TOKENS } from '@molecular-motion/svg';
 import {
-  AUTHOR, CAPABILITIES, DEFINITION, EXAMPLE_PAGES, FAQ, MECHANISMS, NPM, QUICK_START, REPOSITORY, SITE, TAGLINE, USE_CASES, VIEWER_ONLY,
+  AUTHOR, CAPABILITIES, DEFINITION, EXAMPLE_PAGES, FAQ, MECHANISMS, NPM, QUICK_START, REPOSITORY, SITE, TAGLINE, USE_CASES,
   type ExamplePage, type Mechanism,
 } from './pages';
 
 /** Where the build put the files a page links to. In development they are the sources themselves. */
-export interface SiteAssets { css: string; player: string }
+export interface SiteAssets { css: string; player: string; gallery: string }
 export interface SiteFile { path: string; content: string }
 
 const DOCS = `${REPOSITORY}/blob/main/docs`;
@@ -37,6 +37,7 @@ interface Page {
   graph: object[];
   /** The page holds a figure for the player to take over. */
   player?: boolean;
+  gallery?: boolean;
 }
 
 function document(page: Page, assets: SiteAssets): string {
@@ -73,6 +74,7 @@ function document(page: Page, assets: SiteAssets): string {
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=optional">
 <link rel="stylesheet" href="${assets.css}">
 ${page.player ? `<style>${exportCss}</style>\n<script type="module" src="${assets.player}"></script>` : ''}
+${page.gallery ? `<script type="module" src="${assets.gallery}"></script>` : ''}
 <script type="application/ld+json">${json({ '@context': 'https://schema.org', '@graph': graph })}</script>
 </head>
 <body>
@@ -80,7 +82,7 @@ ${page.player ? `<style>${exportCss}</style>\n<script type="module" src="${asset
 <header class="site-header">
 <a class="brand" href="/">${LOGO}<span>Molecular Motion</span></a>
 <nav aria-label="Main">
-<a href="/examples/">Examples</a>
+<a href="/examples/">Gallery</a>
 <a href="/app/">Viewer</a>
 <a href="/app/#/playground">Playground</a>
 <a href="/app/#/visual-language">Visual language</a>
@@ -88,9 +90,10 @@ ${page.player ? `<style>${exportCss}</style>\n<script type="module" src="${asset
 <a href="${REPOSITORY}">GitHub</a>
 </nav>
 </header>
-<main id="content">
+<main id="content"${page.path === '/examples/' ? ' class="gallery"' : ''}>
 ${trail}
 ${page.body}
+${page.gallery ? galleryDialog : ''}
 </main>
 <footer class="site-footer">
 <p>Molecular Motion is open source under the MIT license, by <a href="${AUTHOR.url}">${AUTHOR.name}</a>.</p>
@@ -104,12 +107,17 @@ ${page.body}
 // ---- Parts shared by pages ----
 
 /** The figure of one step, drawn now, and the mechanism for the player that takes its place. */
-function figure(mechanism: Mechanism, stepId: string): string {
+function posterScene(mechanism: Mechanism) {
   const compiled = compileMechanism(mechanism.definition);
-  const snapshot = compiled.at(stepId);
-  const svg = exportSvg(buildSvgScene(snapshot, { reservation: mechanismReservation(compiled) }), { theme: 'auto', styles: false }).replace(/^<\?xml[^>]*\?>\s*/, '');
+  return buildSvgScene(compiled.at(mechanism.poster), { reservation: mechanismReservation(compiled), proteinVisuals: mechanism.proteinVisuals });
+}
+
+function figure(mechanism: Mechanism): string {
+  const stepId = mechanism.poster;
+  const step = mechanism.definition.steps.find(item => item.id === stepId)!;
+  const svg = exportSvg(posterScene(mechanism), { theme: 'auto', styles: false }).replace(/^<\?xml[^>]*\?>\s*/, '');
   return `<div class="figure" data-player data-step="${escapeHtml(stepId)}">
-<figure>${svg}<figcaption>${escapeHtml(mechanism.definition.mechanism.name)}: ${escapeHtml(snapshot.step.title)}.</figcaption></figure>
+<figure>${svg}<figcaption>${escapeHtml(mechanism.definition.mechanism.name)}: ${escapeHtml(step.title)}.</figcaption></figure>
 <script type="application/json">${json(mechanism.definition)}</script>
 </div>`;
 }
@@ -129,6 +137,7 @@ export function yamlEntry(source: string, section: 'actors' | 'steps', id: strin
 
 function excerpt(page: ExamplePage, source: string): string {
   const entries = (section: 'actors' | 'steps', ids: string[]) => ids.length ? `${section}:\n${ids.map(id => yamlEntry(source, section, id)).join('\n\n')}` : '';
+  if (!page.excerpt) return source;
   return [entries('actors', page.excerpt.actors), entries('steps', page.excerpt.steps)].filter(Boolean).join('\n\n');
 }
 
@@ -161,10 +170,9 @@ const cards = (items: { title: string; text: string; href?: string }[]) => `<ul 
 <h3>${item.href ? `<a href="${item.href}">${escapeHtml(item.title)}</a>` : escapeHtml(item.title)}</h3>
 <p>${escapeHtml(item.text)}</p></li>`).join('')}</ul>`;
 
-const exampleCards = () => cards([
-  ...EXAMPLE_PAGES.map(page => ({ title: page.name, text: page.lede, href: `/examples/${page.slug}/` })),
-  ...VIEWER_ONLY.map(item => ({ title: item.name, text: item.note, href: `/app/#/mechanisms/${item.mechanism}` })),
-]);
+const exampleCards = () => cards(EXAMPLE_PAGES.map(page => ({
+  title: page.name, text: page.lede, href: `/examples/${page.slug}/`,
+})));
 
 const person = { ...AUTHOR };
 /** The site and the software, as a page other than the home page names them: the same `@id`, with enough to stand alone. */
@@ -198,7 +206,7 @@ function home(): Page {
 <section aria-labelledby="demo">
 <h2 id="demo">A mechanism, drawn from its description</h2>
 <p>This is ${escapeHtml(hero.definition.mechanism.name)}, one of the <a href="/examples/">examples</a>. Step through it with the controls or the arrow keys. Nothing in it was drawn by hand: see <a href="/examples/dna-repair/">how the DNA repair example is written</a>.</p>
-${figure(hero, 'parylation')}
+${figure(hero)}
 </section>
 
 <section aria-labelledby="capabilities">
@@ -225,7 +233,7 @@ ${cards(USE_CASES)}
 
 <section aria-labelledby="examples">
 <h2 id="examples">Examples</h2>
-<p>Seven mechanisms come with the repository. Each one is a single YAML file.</p>
+<p><a href="/examples/">Browse the community gallery</a> to play, edit and download all ${EXAMPLE_PAGES.length} mechanisms.</p>
 ${exampleCards()}
 </section>
 
@@ -276,23 +284,74 @@ ${exampleCards()}
   return { path: '/', title, description, body, graph, player: true };
 }
 
+const galleryDialog = `<dialog class="gallery-dialog" aria-labelledby="gallery-action">
+<div><h2 id="gallery-action"></h2><form method="dialog"><button aria-label="Close">×</button></form></div>
+<div data-preview></div>
+<div data-copy>
+<textarea rows="4" readonly aria-labelledby="gallery-action"></textarea>
+<button type="button" class="button">Copy</button>
+<span role="status"></span>
+</div>
+</dialog>`;
+
+const referenceCount = ({ definition }: Mechanism) => definition.references.length + (definition.references.length === 1 ? ' reference' : ' references');
+
+function actions(page: ExamplePage) {
+  const item = MECHANISMS[page.mechanism]!;
+  return `<div class="gallery-actions" role="group" aria-label="Actions for ${escapeHtml(item.definition.mechanism.name)}"
+  data-path="/examples/${page.slug}/" data-name="${escapeHtml(item.definition.mechanism.name)}" data-embed="/embed/#/${item.id}/${item.poster}">
+<a href="/app/#/playground/example/${item.id}/${item.poster}">Edit</a>
+<button type="button" data-action="share" hidden>Share</button>
+<button type="button" data-action="embed" hidden>Embed</button>
+<a href="/examples/${page.slug}/${item.id}.yaml" download="${item.id}.yaml" title="Download YAML">↓ YAML</a>
+</div>`;
+}
+
+function galleryCard(page: ExamplePage) {
+  const item = MECHANISMS[page.mechanism]!;
+  const { definition, category, author, id } = item;
+  const path = `/examples/${page.slug}/`;
+  const name = escapeHtml(definition.mechanism.name);
+  const search = [id, definition.mechanism.name, category, author, page.name, ...definition.actors.flatMap(actor => [actor.id, actor.label]),
+    ...definition.steps.map(step => step.title)].join(' ');
+  return `<li data-category="${escapeHtml(category)}" data-search="${escapeHtml(search)}">
+<a href="${path}#figure" class="gallery-art" data-play="${id}" aria-label="Play ${name}">
+<img src="${path}preview.svg" alt="" width="480" height="240" loading="lazy">
+<span class="gallery-play"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M3 1 15 8 3 15Z"/></svg>Play</span>
+</a>
+<div class="gallery-info">
+<p class="gallery-meta"><span>${escapeHtml(category)}</span>${definition.steps.length} ${definition.steps.length === 1 ? 'step' : 'steps'}</p>
+<h2><a href="${path}">${name}</a></h2>
+<p class="credit">By ${escapeHtml(author)} · <a href="${path}#references">${referenceCount(item)}</a></p>
+</div>
+${actions(page)}
+</li>`;
+}
+
 function examplesIndex(): Page {
-  const title = 'Molecular Biology Visualization Examples | Molecular Motion';
-  const description = 'Interactive SVG examples built with Molecular Motion: DNA repair, protein–DNA interactions, gene expression, membrane receptor signalling and cell signalling.';
-  const body = `<section class="hero hero--page">
-<h1>Molecular biology visualization examples</h1>
-<p class="lede">Mechanisms drawn and animated by Molecular Motion. Each one is a single YAML file in the <a href="${REPOSITORY}/tree/main/examples">repository</a>, which you can open in the <a href="/app/#/playground">playground</a> and change.</p>
+  const title = 'Community Gallery | Molecular Motion';
+  const description = 'Explore interactive molecular biology diagrams by topic, protein or author. Play, edit and share each mechanism or contribute your own YAML.';
+  const categories = [...new Set(Object.values(MECHANISMS).map(item => item.category))].sort();
+  const body = `<section class="gallery-heading">
+<div>
+<h1>Community gallery</h1>
+<p>Explore molecular mechanisms, step by step. Edit any example to make it your own.</p>
+</div>
+<a class="button" href="${REPOSITORY}/issues/new?template=mechanism.yml">Submit a mechanism ↗</a>
 </section>
-<section aria-labelledby="explained">
-<h2 id="explained">Explained step by step</h2>
-${cards(EXAMPLE_PAGES.map(page => ({ title: page.name, text: page.lede, href: `/examples/${page.slug}/` })))}
-</section>
-<section aria-labelledby="viewer">
-<h2 id="viewer">More mechanisms in the viewer</h2>
-${cards(VIEWER_ONLY.map(item => ({ title: item.name, text: item.note, href: `/app/#/mechanisms/${item.mechanism}` })))}
-</section>`;
+<div class="gallery-tools" hidden>
+<input type="search" aria-label="Search mechanisms" placeholder="Mechanism, molecule or author">
+<div role="group" aria-label="Filter by category">
+<button type="button" data-filter="" aria-pressed="true">All</button>
+${categories.map(item => `<button type="button" data-filter="${escapeHtml(item)}" aria-pressed="false">${escapeHtml(item)}</button>`).join('\n')}
+</div>
+</div>
+<p role="status" id="matches"></p>
+<ul class="gallery-grid">${EXAMPLE_PAGES.map(galleryCard).join('\n')}</ul>
+<div class="gallery-empty" hidden><p>Try a different search or category.</p><button class="button button--quiet" type="button">Clear filters</button></div>
+<p class="note">Have a YAML file ready? <a href="${REPOSITORY}/blob/main/CONTRIBUTING.md#contribute-a-mechanism">Contribute it on GitHub</a>.</p>`;
   const page = { path: '/examples/', title, description };
-  return { ...page, body, crumbs: [{ name: 'Molecular Motion', path: '/' }, { name: 'Examples', path: '/examples/' }], graph: [webPage(page, [SOFTWARE_REFERENCE]), person] };
+  return { ...page, body, gallery: true, crumbs: [{ name: 'Gallery', path: '/examples/' }], graph: [webPage(page, [SOFTWARE_REFERENCE]), person] };
 }
 
 function example(page: ExamplePage): Page {
@@ -305,12 +364,14 @@ function example(page: ExamplePage): Page {
   const body = `<section class="hero hero--page">
 <h1>${escapeHtml(page.heading)}</h1>
 <p class="lede">${escapeHtml(page.lede)}</p>
+<p class="credit">${escapeHtml(mechanism.category)} · By ${escapeHtml(mechanism.author)} · <a href="#references">${referenceCount(mechanism)}</a></p>
 </section>
 
 <section>
-<h2 id="figure">${escapeHtml(definition.mechanism.name)}</h2>
+<h2 id="figure">${page.heading === definition.mechanism.name ? 'Interactive figure' : escapeHtml(definition.mechanism.name)}</h2>
 <p>Step through the mechanism with the controls or the arrow keys, or <a href="/app/#/mechanisms/${definition.mechanism.id}">open it in the viewer</a> to explore the timeline, save a step as SVG or PNG, or download an animated GIF or video.</p>
-${figure(mechanism, page.poster)}
+${figure(mechanism)}
+${actions(page)}
 </section>
 
 <section aria-labelledby="biology">
@@ -323,8 +384,8 @@ ${paragraphs(page.biology)}
 <section aria-labelledby="representation">
 <h2 id="representation">How Molecular Motion represents it</h2>
 ${paragraphs(page.representation)}
-${code(excerpt(page, mechanism.source), `From examples/${file}`)}
-<p>That is part of <a href="${REPOSITORY}/blob/main/examples/${file}">the complete file</a>. Showing it on a page takes a few lines:</p>
+${page.excerpt ? code(excerpt(page, mechanism.source), `From examples/${file}`) : `<details><summary>Read the YAML</summary>${code(mechanism.source, file)}</details>`}
+<p><a href="${REPOSITORY}/blob/main/examples/${file}">View the complete YAML on GitHub</a>. To use it on a page, load it in the React player.</p>
 ${code(REACT_USAGE(file), 'Figure.tsx')}
 <p><a href="${DOCS}/language.md">The language</a> describes actors, sites and coordinates, and <a href="${DOCS}/actions.md">Actions</a> lists every action used here. <a href="/app/#/playground/example/${definition.mechanism.id}/${page.poster}">Edit this example in the playground</a> to try a change and share your version.</p>
 </section>
@@ -335,8 +396,8 @@ ${definition.references.length ? `<section aria-labelledby="references">
 </section>` : ''}
 
 <section aria-labelledby="related">
-<h2 id="related">Related examples</h2>
-${cards(page.related.map(item => ({ title: item.label, text: item.note, href: item.href })))}
+<h2 id="related">Explore more mechanisms</h2>
+${page.related.length ? cards(page.related.map(item => ({ title: item.label, text: item.note, href: item.href }))) : ''}
 <p><a href="/examples/">All examples</a> · <a href="/">About Molecular Motion</a> · <a href="${REPOSITORY}">Source on GitHub</a></p>
 </section>`;
   return {
@@ -344,9 +405,9 @@ ${cards(page.related.map(item => ({ title: item.label, text: item.note, href: it
     title: page.title,
     description: page.description,
     body,
-    crumbs: [{ name: 'Molecular Motion', path: '/' }, { name: 'Examples', path: '/examples/' }, { name: page.name, path }],
-    graph: [webPage({ path, title: page.title, description: page.description }, [SOFTWARE_REFERENCE, { '@type': 'Thing', name: page.name }]), person],
-    player: true,
+    crumbs: [{ name: 'Molecular Motion', path: '/' }, { name: 'Gallery', path: '/examples/' }, { name: page.name, path }],
+    graph: [webPage({ path, title: page.title, description: page.description }, [SOFTWARE_REFERENCE, { '@type': 'CreativeWork', name: definition.mechanism.name, creator: { '@type': 'Person', name: mechanism.author } }]), person],
+    player: true, gallery: true,
   };
 }
 
@@ -392,11 +453,26 @@ ${pages.map(page => `- [${page.title}](${url(page.path)}): ${page.description}`)
 ${FAQ.map(item => `### ${item.question}\n\n${item.answer}`).join('\n\n')}
 `;
 
+function thumbnail(mechanism: Mechanism) {
+  // A standalone image has no theme ancestor. Compartment names along the canvas edge
+  // can fall outside the compact crop, so keep them only in the full figure.
+  const css = `.mm-region{display:none}@media(prefers-color-scheme:dark){svg.mm-svg.mm-export{${THEME_TOKENS.dark}}}`;
+  return exportSvg(posterScene(mechanism), { theme: 'auto', compact: true }).replace('</style>', css + '</style>');
+}
+
 /** Every file of the static site, with the path it is served at. */
 export function renderSite(assets: SiteAssets): SiteFile[] {
   const pages = sitePages();
   return [
     ...pages.map(page => ({ path: `${page.path.slice(1)}index.html`, content: document(page, assets) })),
+    ...EXAMPLE_PAGES.flatMap(page => {
+      const mechanism = MECHANISMS[page.mechanism]!;
+      const dir = `examples/${page.slug}/`;
+      return [
+        { path: dir + 'preview.svg', content: thumbnail(mechanism) },
+        { path: dir + mechanism.id + '.yaml', content: mechanism.source },
+      ];
+    }),
     { path: 'sitemap.xml', content: sitemap(pages) },
     { path: 'robots.txt', content: ROBOTS },
     { path: 'llms.txt', content: llms(pages) },

@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { validateMechanism, type MechanismDefinition } from '@molecular-motion/core';
 import { useMechanismPlayer } from '../src/player';
+import { MolecularMechanism } from '../src/MolecularMechanism';
 
 const definition = (length: number) => validateMechanism({
   schemaVersion: 7, mechanism: { id: 'demo', name: 'Demo' }, actors: [{ id: 'p', type: 'protein' }],
@@ -20,6 +21,14 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   vi.unstubAllGlobals();
+});
+
+it('keeps selectable actors reachable and the playback switch named on mobile', () => {
+  const doc = definition(2);
+  doc.steps[0]!.actions = [{ type: 'show', actor: 'p' }];
+  act(() => root.render(<MolecularMechanism definition={doc} />));
+  expect(container.querySelector('svg[role="group"] [data-actor][role="button"]')).toBeTruthy();
+  expect(container.querySelector('[role="switch"]')?.getAttribute('aria-label')).toBe('Auto-play');
 });
 
 it.each([false, true])('reports a step once when a callback updates parent state (new definition: %s)', recreate => {

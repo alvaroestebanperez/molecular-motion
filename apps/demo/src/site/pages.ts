@@ -1,12 +1,4 @@
-import { parseMechanism } from '@molecular-motion/core/yaml';
-import type { MechanismDefinition } from '@molecular-motion/core';
-import parpSource from '../../../../examples/parp1-ssb-repair.yaml?raw';
-import hrSource from '../../../../examples/homologous-recombination.yaml?raw';
-import egfrSource from '../../../../examples/egfr-dimerization.yaml?raw';
-import p53Source from '../../../../examples/p53-mdm2-feedback.yaml?raw';
-import cgasSource from '../../../../examples/cgas-sting.yaml?raw';
-import geneExpressionSource from '../../../../examples/gene-expression.yaml?raw';
-import dhjSource from '../../../../examples/double-holliday-junction.yaml?raw';
+import { EXAMPLES, type Example } from '../examples';
 
 /** The one host the site is served from. Every canonical URL, and the `$id` of each JSON Schema, is under it. */
 export const SITE = 'https://molecular-motion.alvaroesteban.dev';
@@ -45,23 +37,15 @@ steps:
       - { type: recruit, actor: ligase, target: dna.nick }
       - { type: ligate, target: dna.nick, by: ligase }`;
 
-export interface Mechanism { id: string; source: string; definition: MechanismDefinition }
-const mechanism = (source: string): Mechanism => {
-  const definition = parseMechanism(source);
-  return { id: definition.mechanism.id, source, definition };
-};
-export const MECHANISMS = Object.fromEntries([parpSource, hrSource, dhjSource, geneExpressionSource, egfrSource, cgasSource, p53Source].map(source => {
-  const item = mechanism(source);
-  return [item.id, item];
-})) as Record<string, Mechanism>;
+export type Mechanism = Example;
+export const MECHANISMS: Record<string, Example> = Object.fromEntries(EXAMPLES.map(item => [item.id, item]));
 
 /** A page about one biological subject, built around one mechanism of `examples/`. Prose fields are trusted HTML. */
 export interface ExamplePage {
+  poster: string;
   /** The page is served at `/examples/<slug>/`. */
   slug: string;
   mechanism: string;
-  /** The step drawn before the player loads, and the one the player opens on. */
-  poster: string;
   title: string;
   description: string;
   heading: string;
@@ -73,15 +57,14 @@ export interface ExamplePage {
   /** How the document expresses it: which parts of the language carry which part of the biology. */
   representation: string[];
   /** Actors and steps quoted from the YAML file itself, by id, so the page cannot show a document that does not compile. */
-  excerpt: { actors: string[]; steps: string[] };
+  excerpt?: { actors: string[]; steps: string[] };
   related: { href: string; label: string; note: string }[];
 }
 
-export const EXAMPLE_PAGES: ExamplePage[] = [
+const WALKTHROUGHS: Omit<ExamplePage, 'poster'>[] = [
   {
     slug: 'dna-repair',
     mechanism: 'parp1-ssb-repair',
-    poster: 'parylation',
     title: 'Interactive DNA Repair Visualization | Molecular Motion',
     description: 'Animated, step-by-step SVG visualization of DNA repair: base excision repair and PARP1 signalling at a single-strand break, with its YAML source.',
     heading: 'Interactive DNA Repair Visualization',
@@ -106,7 +89,6 @@ export const EXAMPLE_PAGES: ExamplePage[] = [
   {
     slug: 'protein-dna-interaction',
     mechanism: 'homologous-recombination',
-    poster: 'filament',
     title: 'Protein–DNA Interaction Visualization | Molecular Motion',
     description: 'Animated SVG visualization of protein–DNA interactions: RPA and RAD51 binding single-stranded DNA in homologous recombination, written in YAML.',
     heading: 'Visualizing Protein–DNA Interactions',
@@ -131,7 +113,6 @@ export const EXAMPLE_PAGES: ExamplePage[] = [
   {
     slug: 'gene-expression',
     mechanism: 'gene-expression',
-    poster: 'elongation',
     title: 'Transcription and Splicing Visualization | Molecular Motion',
     description: 'Animated SVG visualization of gene expression: transcription by RNA polymerase II, splicing of an intron and the mRNA in the cytoplasm, written in YAML.',
     heading: 'Visualizing Gene Expression: Transcription and Splicing',
@@ -156,7 +137,6 @@ export const EXAMPLE_PAGES: ExamplePage[] = [
   {
     slug: 'membrane-receptor',
     mechanism: 'egfr-dimerization',
-    poster: 'autophosphorylation',
     title: 'Membrane Receptor Signalling Visualization | Molecular Motion',
     description: 'Animated SVG visualization of a membrane receptor: EGFR binds EGF, dimerizes in the lipid bilayer, is phosphorylated in trans and recruits GRB2.',
     heading: 'Visualizing Membrane Receptor Signalling',
@@ -181,7 +161,6 @@ export const EXAMPLE_PAGES: ExamplePage[] = [
   {
     slug: 'cell-signaling',
     mechanism: 'cgas-sting',
-    poster: 'tbk1',
     title: 'Cell Signalling Visualization: cGAS–STING | Molecular Motion',
     description: 'Animated SVG visualization of a cell signalling pathway: cGAS senses cytosolic DNA, cGAMP activates STING, and IRF3 is phosphorylated and enters the nucleus.',
     heading: 'Visualizing Cell Signalling: the cGAS–STING Pathway',
@@ -205,11 +184,30 @@ export const EXAMPLE_PAGES: ExamplePage[] = [
   },
 ];
 
-/** The mechanisms that have no page of their own yet. They are listed, and open in the viewer. */
-export const VIEWER_ONLY: { mechanism: string; name: string; note: string }[] = [
-  { mechanism: 'p53-mdm2-feedback', name: 'A negative feedback loop', note: 'p53 turnover, the stress response and induction of its inhibitor MDM2.' },
-  { mechanism: 'double-holliday-junction', name: 'Double Holliday junction', note: 'Second-end capture and resolution as a crossover by reconnecting strands.' },
-];
+/** Handwritten walkthroughs enrich the automatic page and preserve established URLs. */
+export function examplePages(examples: Example[]): ExamplePage[] {
+  const pages = examples.map(({ id, definition, category, poster }) => {
+    const article = WALKTHROUGHS.find(page => page.mechanism === id);
+    if (article) return { ...article, poster };
+    const { name, description } = definition.mechanism;
+    const lede = description?.trim() || `Explore ${name} step by step and edit the YAML to make your own figure.`;
+    const summary = `${name}. Explore this interactive ${category.toLowerCase()} mechanism step by step, with references and editable YAML.`;
+    return {
+      slug: id, mechanism: id, poster, heading: name, name, lede,
+      title: name.length <= 50 ? name + ' | Molecular Motion' : name.slice(0, 68) + (name.length > 68 ? '…' : ''),
+      description: summary.length > 160 ? summary.slice(0, 157) + '…' : summary,
+      biology: [], representation: [], related: [],
+    };
+  });
+  const slugs = new Set<string>();
+  for (const { slug } of pages) {
+    if (slugs.has(slug)) throw new Error('Duplicate gallery URL: /examples/' + slug + '/');
+    slugs.add(slug);
+  }
+  return pages;
+}
+
+export const EXAMPLE_PAGES = examplePages(EXAMPLES);
 
 export const CAPABILITIES: { title: string; text: string }[] = [
   { title: 'Proteins', text: 'Globular proteins, enzymes, complexes and membrane-spanning receptors, with their activity state, several copies of one protein, and interfaces between them.' },

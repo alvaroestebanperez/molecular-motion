@@ -1,3 +1,6 @@
+# @author Álvaro Esteban Pérez
+# @category Protein regulation
+# @poster association
 schemaVersion: 7
 mechanism:
   id: p53-mdm2-feedback

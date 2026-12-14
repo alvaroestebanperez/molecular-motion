@@ -45,7 +45,7 @@ export function PlaybackControls({ player, fullscreen }: PlaybackControlsProps) 
     </div>
     <label className="mm-switch">
       <span>Auto-play</span>
-      <input type="checkbox" role="switch" checked={loop} onChange={toggleAuto} />
+      <input type="checkbox" role="switch" aria-label="Auto-play" checked={loop} onChange={toggleAuto} />
       <i aria-hidden="true" />
     </label>
     <button type="button" className="mm-icon-button" onClick={() => { player.reset(); if (loop) player.setPlaying(true); }} aria-label="Reset to first step"><ResetIcon /></button>
