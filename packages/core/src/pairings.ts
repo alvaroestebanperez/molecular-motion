@@ -63,7 +63,7 @@ export function normalizePairings(list: readonly Pairing[]): Pairing[] {
 
 /** What a stretch of one strand is paired with (RFC 0006 §3.3). */
 export type PartnerSegment = Interval & (
-  /** The strand does not exist here: missing nucleotides, or the bottom of a single-stranded molecule. */
+  /** The molecule is absent, the strand does not exist or these nucleotides are missing. */
   | { partner: 'absent' }
   /** The nucleotides were excised from the molecule (RFC 0007 §6.8): not present, not a gap, not paired. */
   | { partner: 'excised' }
@@ -96,8 +96,9 @@ function transPartners(state: TopologyState, span: StrandSpan): Array<{ own: Int
 export function partnerOf(state: TopologyState, definition: Definition, span: StrandSpan): PartnerSegment[] {
   const acid = instanceDefinition(definition, span.acid);
   const duplex = acid !== undefined && nucleicForm(acid) === 'duplex';
-  if (!duplex && span.strand === 'bottom') return [{ from: span.from, to: span.to, partner: 'absent' }];
-  const nucleic = readNucleicState(state.actors[span.acid] ?? {});
+  const actor = state.actors[span.acid];
+  if (!actor?.present || (!duplex && span.strand === 'bottom')) return [{ from: span.from, to: span.to, partner: 'absent' }];
+  const nucleic = readNucleicState(actor);
   const missing = strandIntervals(nucleic.missing, span.strand);
   const partnerMissing = strandIntervals(nucleic.missing, otherStrand(span.strand));
   const trans = transPartners(state, span);

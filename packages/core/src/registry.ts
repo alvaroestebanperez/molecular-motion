@@ -83,7 +83,7 @@ export interface ResolvedAction {
   via: AliasDefinition[];
 }
 
-const MAX_ALIAS_DEPTH = 8;
+export const MAX_ALIAS_DEPTH = 8;
 
 /** Immutable collection of action definitions. */
 export class ActionRegistry {

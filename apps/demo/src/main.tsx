@@ -321,12 +321,17 @@ function VocabularyPage() {
 
 function App() {
   const route = useRoute();
+  const content = useRef<HTMLDivElement>(null);
   const [theme, setTheme] = useTheme();
   const example = route.page === 'mechanism' ? EXAMPLES.find(item => item.id === route.id)! : undefined;
   return <>
-    <a className="skip-link" href="#content">Skip to content</a>
+    <a className="skip-link" href="#content" onClick={event => {
+      // The hash holds the route. Replacing it would unmount the editor and lose the draft.
+      event.preventDefault();
+      content.current?.focus();
+    }}>Skip to content</a>
     <Header route={route} theme={theme} onTheme={setTheme} />
-    <div id="content">
+    <div id="content" ref={content} tabIndex={-1}>
       {example
         ? <MechanismPage key={example.id} example={example} />
         : route.page === 'visual-language' ? <VocabularyPage /> : <PlaygroundPage />}

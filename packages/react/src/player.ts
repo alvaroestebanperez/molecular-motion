@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { compileMechanism, type CompiledMechanism, type MechanismDefinition, type MechanismSnapshot } from '@molecular-motion/core';
 
 export interface MechanismPlayerOptions {
@@ -9,6 +9,7 @@ export interface MechanismPlayerOptions {
   loop?: boolean;
   /** Minimum time on each step while playing (ms); a step's own `duration` takes precedence. */
   stepDuration?: number;
+  /** Called on entry and when the mechanism id, step id or step index changes. */
   onStepChange?: (snapshot: MechanismSnapshot) => void;
 }
 
@@ -58,6 +59,8 @@ export function useMechanismPlayer(definition: MechanismDefinition, options: Mec
   const [playing, setPlaying] = useState(autoplay);
   const [loop, setLoop] = useState(options.loop ?? false);
   const safeIndex = Math.min(stepIndex, mechanism.length - 1);
+  // Keep the stored position in sync when editing removes the current step.
+  if (stepIndex > safeIndex) setStepIndex(safeIndex);
   const snapshot = mechanism.at(safeIndex);
   const upcoming = useMemo(() => upcomingActors(appearances, safeIndex), [appearances, safeIndex]);
 
@@ -66,7 +69,16 @@ export function useMechanismPlayer(definition: MechanismDefinition, options: Mec
   const previous = useCallback(() => setStepIndex(index => Math.max(0, index - 1)), []);
   const reset = useCallback(() => { setPlaying(false); setStepIndex(0); }, []);
 
-  useEffect(() => { onStepChange?.(snapshot); }, [snapshot, onStepChange]);
+  // A parent may recreate both the definition and the callback in response to a notification.
+  const notified = useRef<{ mechanism: string; step: string; index: number } | null>(null);
+  useEffect(() => {
+    if (!onStepChange) { notified.current = null; return; }
+    const id = snapshot.definition.mechanism.id;
+    const last = notified.current;
+    if (last?.mechanism === id && last.step === snapshot.step.id && last.index === snapshot.stepIndex) return;
+    notified.current = { mechanism: id, step: snapshot.step.id, index: snapshot.stepIndex };
+    onStepChange(snapshot);
+  }, [snapshot, onStepChange]);
   useEffect(() => {
     if (!playing) return;
     const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;

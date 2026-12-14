@@ -6,7 +6,10 @@ Before `1.0` the schema is not stable. A new `schemaVersion` may arrive in a min
 
 ## Unreleased
 
-No change to the code of the packages.
+- The playground reports invalid labels and other malformed display fields at their YAML paths. Correcting a field restores the preview. “Skip to content” moves focus without changing the route or losing edits.
+- The player reports each step change once, even when a parent recreates its callback. After an edit removes the current step, navigation resumes from the last remaining step.
+- The compiler rejects changes to sites on absent nucleic acids. `partnerOf` reports their strands as absent until synthesis, and again after degradation.
+- Validation enforces the registry's eight-expansion limit for custom aliases and reports the authored action path for recursive aliases.
 
 - The `description` and `keywords` of the three packages, and the first paragraph of their READMEs, say what the library is: a TypeScript library for interactive and animated molecular biology visualizations with SVG.
 - The website has pages that can be read without JavaScript: a landing at `/`, and examples at `/examples/`, with `sitemap.xml`, `robots.txt`, canonical URLs and structured data. The viewer and the playground moved to `/app/`; links to `/#/…` are sent on to `/app/#/…`.
