@@ -6,22 +6,27 @@ Before `1.0` the schema is not stable. A new `schemaVersion` may arrive in a min
 
 ## Unreleased
 
-- The [Molecular Motion wiki](https://github.com/alvaroestebanperez/molecular-motion/wiki) includes a first animation, classroom exercises, a YAML walkthrough and guides for exporting, embedding and developing figures.
-- The community gallery at `/examples/` lets visitors filter mechanisms, play them, edit or download the YAML and copy a link or iframe. Each example file generates a preview and a page with author credit and scientific references.
+## 0.3.1
+
+The npm packages include validation and player fixes. The document schema remains at version 7. [Release notes and interactive examples](docs/releases/v0.3.1.md).
+
+### Packages
+
 - The player exposes selectable actors to assistive technology and keeps the auto-play switch labelled on narrow screens.
-
-- The viewer and playground export a whole mechanism or a range of steps as a looping GIF or silent video (MP4 or WebM, depending on browser support). Choose the time per step, theme and optional step titles. Rendering runs locally and can be cancelled.
-
-- **Share → Embed** generates an iframe for an example or edited YAML. The standalone player supports a starting step, light and dark themes, optional controls and autoplay that respects reduced motion.
-
-- The viewer and playground can share an editable mechanism at the current step. Built-in examples use short links. Edited YAML travels in the URL fragment without a backend.
-
-- The playground reports invalid labels and other malformed display fields at their YAML paths. Correcting a field restores the preview. “Skip to content” moves focus without changing the route or losing edits.
 - The player reports each step change once, even when a parent recreates its callback. After an edit removes the current step, navigation resumes from the last remaining step.
 - The compiler rejects changes to sites on absent nucleic acids. `partnerOf` reports their strands as absent until synthesis, and again after degradation.
 - Validation enforces the registry's eight-expansion limit for custom aliases and reports the authored action path for recursive aliases.
+- Validation now checks display fields before rendering. Quote numeric labels to keep them as strings.
+- Package descriptions, keywords and READMEs describe the TypeScript library and SVG output.
 
-- The `description` and `keywords` of the three packages, and the first paragraph of their READMEs, say what the library is: a TypeScript library for interactive and animated molecular biology visualizations with SVG.
+### Website and documentation
+
+- The [Molecular Motion wiki](https://github.com/alvaroestebanperez/molecular-motion/wiki) includes a first animation, classroom exercises, a YAML walkthrough and guides for exporting, embedding and developing figures.
+- The community gallery at `/examples/` lets visitors filter mechanisms, play them, edit or download the YAML and copy a link or iframe. Each example file generates a preview and a page with author credit and scientific references.
+- The viewer and playground export a whole mechanism or a range of steps as a looping GIF or silent video (MP4 or WebM, depending on browser support). Choose the time per step, theme and optional step titles. Rendering runs locally and can be cancelled.
+- **Share → Embed** generates an iframe for an example or edited YAML. The standalone player supports a starting step, light and dark themes, optional controls and autoplay that respects reduced motion.
+- The viewer and playground can share an editable mechanism at the current step. Built-in examples use short links. Edited YAML travels in the URL fragment without a backend.
+- The playground reports invalid labels and other malformed display fields at their YAML paths. Correcting a field restores the preview. “Skip to content” moves focus without changing the route or losing edits.
 - The website has pages that can be read without JavaScript: a landing at `/`, and examples at `/examples/`, with `sitemap.xml`, `robots.txt`, canonical URLs and structured data. The viewer and the playground moved to `/app/`; links to `/#/…` are sent on to `/app/#/…`.
 - Three more examples have a page on the website: gene expression (transcription and splicing), membrane receptor signalling (EGFR) and cell signalling (cGAS–STING).
 

@@ -70,6 +70,35 @@ Per-query positions of a run go in a table like this one, under a heading with i
 |---|---|---|
 | 1 | – | |
 
+### Separate search sample, 2026-12-14
+
+The OpenAI web search tool returned a project URL in the first 20 results for **18 of the 20 queries**. The first matching URL was on the project website in every case. The two misses were queries 14 (gene expression) and 19 (publication-ready figures).
+
+Each English query above was submitted separately, verbatim and without a domain filter. Positions count the first 20 returned web results in tool order. Country, search locale and browser session were unavailable. Keep this sample separate from the private-browser benchmark and the assistant recommendation score. These positions do not measure Google rankings or clicks.
+
+| Query | First match | Page |
+|---|---|---|
+| 1 | 3 | [/](https://molecular-motion.alvaroesteban.dev/) |
+| 2 | 1 | [/](https://molecular-motion.alvaroesteban.dev/) |
+| 3 | 2 | [/](https://molecular-motion.alvaroesteban.dev/) |
+| 4 | 1 | [/](https://molecular-motion.alvaroesteban.dev/) |
+| 5 | 1 | [/](https://molecular-motion.alvaroesteban.dev/) |
+| 6 | 1 | [/](https://molecular-motion.alvaroesteban.dev/) |
+| 7 | 1 | [/](https://molecular-motion.alvaroesteban.dev/) |
+| 8 | 1 | [/](https://molecular-motion.alvaroesteban.dev/) |
+| 9 | 2 | [/](https://molecular-motion.alvaroesteban.dev/) |
+| 10 | 1 | [/](https://molecular-motion.alvaroesteban.dev/) |
+| 11 | 1 | [/](https://molecular-motion.alvaroesteban.dev/) |
+| 12 | 1 | [/examples/dna-repair/](https://molecular-motion.alvaroesteban.dev/examples/dna-repair/) |
+| 13 | 1 | [/examples/protein-dna-interaction/](https://molecular-motion.alvaroesteban.dev/examples/protein-dna-interaction/) |
+| 14 | – | – |
+| 15 | 10 | [/](https://molecular-motion.alvaroesteban.dev/) |
+| 16 | 2 | [/](https://molecular-motion.alvaroesteban.dev/) |
+| 17 | 8 | [/](https://molecular-motion.alvaroesteban.dev/) |
+| 18 | 1 | [/](https://molecular-motion.alvaroesteban.dev/) |
+| 19 | – | – |
+| 20 | 2 | [/](https://molecular-motion.alvaroesteban.dev/) |
+
 ## Recommendation score
 
 Whether an assistant with web search names Molecular Motion when asked for a tool, without being told about it.

@@ -1,6 +1,6 @@
 {
   "name": "@molecular-motion/core",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Compiler and state engine of Molecular Motion, a TypeScript library for interactive and animated molecular biology visualizations in SVG. Mechanisms of proteins, DNA and RNA are written in YAML or JSON.",
   "keywords": [
     "biology",

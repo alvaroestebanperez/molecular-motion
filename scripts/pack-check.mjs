@@ -16,12 +16,17 @@ try {
   for (const name of PACKAGES) {
     const manifest = JSON.parse(readFileSync(join(root, `packages/${name}/package.json`), 'utf8'));
     if (manifest.version !== version) throw new Error(`@molecular-motion/${name} is ${manifest.version}, core is ${version}: the packages are released together`);
+    for (const [dependency, range] of Object.entries(manifest.dependencies ?? {})) {
+      if (dependency.startsWith('@molecular-motion/') && range !== '^' + version) {
+        throw new Error(`${manifest.name} needs ${dependency}@^${version}, found ${range}`);
+      }
+    }
     run('npm', ['pack', '--pack-destination', work], join(root, `packages/${name}`));
   }
   const tarballs = readdirSync(work).filter(file => file.endsWith('.tgz'));
   for (const tarball of tarballs) {
     const files = run('tar', ['-tzf', join(work, tarball)]).split('\n');
-    const entries = tarball.includes('-core-') ? ['package/dist/yaml.js', 'package/dist/yaml.d.ts'] : [];
+    const entries = tarball.includes('-core-') ? ['package/dist/yaml.js', 'package/dist/yaml.d.ts', 'package/schema.json'] : [];
     for (const needed of ['package/dist/index.js', 'package/dist/index.d.ts', 'package/README.md', 'package/LICENSE', ...entries]) {
       if (!files.includes(needed)) throw new Error(`${tarball} has no ${needed.replace('package/', '')}`);
     }
