@@ -98,6 +98,8 @@ describe('static site', () => {
     for (const page of EXAMPLE_PAGES) {
       const { source, definition } = MECHANISMS[page.mechanism]!;
       expect(definition.steps.map(step => step.id)).toContain(page.poster);
+      const html = pages.find(item => pathOf(item) === `/examples/${page.slug}/`)!.content;
+      expect(html).toContain(`href="/app/#/playground/example/${definition.mechanism.id}/${page.poster}"`);
       for (const id of page.excerpt.actors) expect(source).toContain(yamlEntry(source, 'actors', id));
       for (const id of page.excerpt.steps) expect(yamlEntry(source, 'steps', id)).toMatch(/\n {4}actions:/);
       expect(existsSync(repository(`examples/${definition.mechanism.id}.yaml`))).toBe(true);

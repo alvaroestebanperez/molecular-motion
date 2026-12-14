@@ -21,11 +21,19 @@ Molecular Motion is an open-source TypeScript library for interactive molecular 
 
 ## Try it in your browser
 
-1. Open the [playground](https://molecular-motion.alvaroesteban.dev/app/#/playground). It starts with the full DNA repair example.
-2. Select the seventh dot under the figure to open **PARylation**.
-3. In the YAML, change `length: 12` under `type: parylate` to `length: 5`. Watch the pink chain get shorter.
+1. Open [PARylation in the playground](https://molecular-motion.alvaroesteban.dev/app/#/playground/example/parp1-ssb-repair/parylation), step seven of the DNA repair example.
+2. In the YAML, change `length: 12` under `type: parylate` to `length: 5`. Watch the pink chain get shorter.
+3. Choose **Share** → **Copy link**. Open it in another tab to see your version at the same step.
 
 The [viewer](https://molecular-motion.alvaroesteban.dev/app/) includes step explanations, references and downloads. The figures are explanatory models. The schema is experimental and may change before 1.0.
+
+### Share a mechanism
+
+**Share** works in the viewer and the playground. Unchanged examples link to the current example and step by ID. For edits, the browser compresses the full YAML and step number into the URL fragment (after `#`). The app never uploads the document. **Anyone with the link can read the YAML, including comments.** Remove private notes before sharing.
+
+Recipients can edit their own copy and share a new link. Navigating inside the app keeps each draft in memory until you reload or close the tab.
+
+Custom links need browser support for gzip streams. They allow up to 64 KiB before compression and 16,384 encoded characters, 128 actor instances and 256 steps. Use literal colours and avoid YAML aliases. If a messaging app truncates a long link, send the YAML file instead.
 
 ## Examples
 
@@ -325,7 +333,8 @@ npm run dev
 - [x] Per-step references, key events, and summaries
 - [x] Review-figure SVG language: helix with depth, molecular surfaces, lesion states, PAR chains, callouts
 - [x] Dashboard viewer: timeline, animated stage, step details, thumbnails, light/dark themes
-- [ ] Camera actions, scene-anchored annotations, and deep links
+- [x] Share editable mechanisms at a specific step by URL
+- [ ] Camera actions and scene-anchored annotations
 - [ ] Themes and renderer/action plugin APIs
 - [ ] Framework-agnostic Web Component
 - [x] Export to standalone SVG and PNG

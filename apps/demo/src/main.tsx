@@ -1,6 +1,6 @@
 import { StrictMode, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { createRoot } from 'react-dom/client';
-import { compileMechanism, MechanismValidationError, type MechanismDefinition, type MechanismSnapshot } from '@molecular-motion/core';
+import { compileMechanism, MechanismValidationError, type MechanismSnapshot } from '@molecular-motion/core';
 import { parseMechanism } from '@molecular-motion/core/yaml';
 import { buildSvgScene, COMPOSED_COMPLEX_VISUAL, exportPng, exportSvg, mechanismReservation, type LayoutReservation, type ProteinActorVisuals } from '@molecular-motion/svg';
 import {
@@ -13,11 +13,13 @@ import p53Source from '../../../examples/p53-mdm2-feedback.yaml?raw';
 import cgasSource from '../../../examples/cgas-sting.yaml?raw';
 import geneExpressionSource from '../../../examples/gene-expression.yaml?raw';
 import dhjSource from '../../../examples/double-holliday-junction.yaml?raw';
+import { ShareButton } from './ShareButton';
+import { openShare, type SharedMechanism, type ShareExample } from './share';
 import './styles.css';
 
 const REPOSITORY = 'https://github.com/alvaroestebanperez/molecular-motion';
 
-interface Example { id: string; source: string; definition: MechanismDefinition; proteinVisuals?: ProteinActorVisuals }
+interface Example extends ShareExample { proteinVisuals?: ProteinActorVisuals }
 /**
  * Presentation choices of this demo, by mechanism and actor id. They are not part of the mechanism
  * files: the proteasome stays one generic complex actor, drawn here as a composed barrel with two caps.
@@ -32,11 +34,11 @@ const EXAMPLES: Example[] = [parpSource, hrSource, egfrSource, p53Source, cgasSo
 
 // ---- Hash routing ----
 
-type Route = { page: 'mechanism'; id: string } | { page: 'playground' } | { page: 'visual-language' };
+type Route = { page: 'mechanism'; id: string } | { page: 'playground'; path: string } | { page: 'visual-language' };
 
 function parseRoute(hash: string): Route {
   const [, page, id] = hash.replace(/^#/, '').split('/');
-  if (page === 'playground') return { page: 'playground' };
+  if (page === 'playground') return { page: 'playground', path: hash.slice('#/playground/'.length) };
   if (page === 'visual-language' || page === 'vocabulary') return { page: 'visual-language' };
   const example = EXAMPLES.find(item => item.id === id) ?? EXAMPLES[0]!;
   return { page: 'mechanism', id: example.id };
@@ -201,10 +203,10 @@ function ExportButtons({ snapshot, proteinVisuals, reservation }: { snapshot: Me
     setBusy(true);
     try { const { svg, name } = file(); download(await exportPng(svg), `${name}.png`); } finally { setBusy(false); }
   };
-  return <div className="viewer__export" role="group" aria-label="Download this step">
+  return <>
     <button type="button" onClick={() => { const { svg, name } = file(); download(new Blob([svg], { type: 'image/svg+xml' }), `${name}.svg`); }}>SVG</button>
     <button type="button" onClick={png} disabled={busy} aria-busy={busy}>PNG</button>
-  </div>;
+  </>;
 }
 
 function MechanismPage({ example }: { example: Example }) {
@@ -237,7 +239,10 @@ function MechanismPage({ example }: { example: Example }) {
         <p>Step {player.stepIndex + 1}/{player.length}</p>
         <h2>{snapshot.step.title}</h2>
         {snapshot.step.summary && <span>{snapshot.step.summary}</span>}
-        <ExportButtons snapshot={snapshot} proteinVisuals={example.proteinVisuals} reservation={reservation} />
+        <div className="viewer__export" role="group" aria-label="Share or download this step">
+          <ShareButton source={example.source} stepIndex={player.stepIndex} examples={EXAMPLES} />
+          <ExportButtons snapshot={snapshot} proteinVisuals={example.proteinVisuals} reservation={reservation} />
+        </div>
       </header>
       <MechanismStage
         className="viewer__canvas"
@@ -260,9 +265,41 @@ function MechanismPage({ example }: { example: Example }) {
 
 // ---- Playground ----
 
-function PlaygroundPage() {
-  const [source, setSource] = useState(EXAMPLES[0]!.source);
-  const [active, setActive] = useState(EXAMPLES[0]!.id);
+type Drafts = RefObject<Map<string, SharedMechanism>>;
+
+function PlaygroundPage({ path, drafts }: { path: string; drafts: Drafts }) {
+  const [initial, setInitial] = useState<SharedMechanism | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    document.title = 'Playground · Molecular Motion';
+    const saved = drafts.current.get(path);
+    if (saved || !path) {
+      setInitial(saved ?? { source: EXAMPLES[0]!.source, stepIndex: 0 });
+      return;
+    }
+    let cancelled = false;
+    openShare(path, EXAMPLES).then(
+      shared => { if (!cancelled) setInitial(shared); },
+      reason => { if (!cancelled) setError(reason.message); },
+    );
+    return () => { cancelled = true; };
+  }, [path, drafts]);
+
+  if (!initial) return <main className="playground">
+    <h1>Playground</h1>
+    {error ? <div role="alert"><p>{error}</p><a href="#/playground">Return to the playground</a></div>
+      : <p role="status">Opening mechanism…</p>}
+  </main>;
+  return <PlaygroundEditor initial={initial} shared={Boolean(path)} save={draft => {
+    // Reopen untouched links at the shared step. Preserve the position in edited copies.
+    if (!path || draft.source !== initial.source || drafts.current.has(path)) drafts.current.set(path, draft);
+  }} />;
+}
+
+function PlaygroundEditor({ initial, shared, save }: { initial: SharedMechanism; shared: boolean; save(draft: SharedMechanism): void }) {
+  const [source, setSource] = useState(initial.source);
+  const [stepIndex, setStepIndex] = useState(initial.stepIndex);
+  const [revision, setRevision] = useState(0);
   const result = useMemo(() => {
     try {
       const definition = parseMechanism(source);
@@ -273,19 +310,24 @@ function PlaygroundPage() {
       return { definition: null, error: message };
     }
   }, [source]);
-  useEffect(() => { document.title = 'Playground · Molecular Motion'; }, []);
+  useEffect(() => { save({ source, stepIndex }); }, [source, stepIndex, save]);
 
-  return <main className="playground">
+  return <main className={shared ? 'playground playground--shared' : 'playground'}>
     <div className="playground__heading">
       <div>
-        <h1>Playground</h1>
-        <p>Edit a mechanism in YAML and watch the visualization update.</p>
+        <h1>{shared ? result.definition?.mechanism.name ?? 'Shared mechanism' : 'Playground'}</h1>
+        <p>{shared ? 'You’re editing a copy. Share again to send your changes.' : 'Edit a mechanism in YAML and watch the visualization update.'}</p>
       </div>
-      <div className="segmented" role="group" aria-label="Start from example">
-        {EXAMPLES.map(example => <button key={example.id} type="button" aria-pressed={active === example.id} onClick={() => { setActive(example.id); setSource(example.source); }}>
+      <ShareButton source={source} stepIndex={stepIndex} examples={EXAMPLES} disabled={!result.definition} />
+      {!shared && <div className="segmented" role="group" aria-label="Start from example">
+        {EXAMPLES.map(example => <button key={example.id} type="button" aria-pressed={source === example.source} onClick={() => {
+          setRevision(previous => previous + 1);
+          setSource(example.source);
+          setStepIndex(0);
+        }}>
           {example.definition.mechanism.name}
         </button>)}
-      </div>
+      </div>}
     </div>
     <div className="playground__grid">
       <label className="panel editor">
@@ -295,7 +337,8 @@ function PlaygroundPage() {
       <div className="playground__preview">
         {result.definition
           // The same presentation choices as the mechanism pages, by the id of what is being edited.
-          ? <MolecularMechanism key={active} definition={result.definition} proteinVisuals={PROTEIN_VISUALS[result.definition.mechanism.id]} />
+          ? <MolecularMechanism key={revision} definition={result.definition} initialStep={stepIndex}
+              onStepChange={snapshot => setStepIndex(snapshot.stepIndex)} proteinVisuals={PROTEIN_VISUALS[result.definition.mechanism.id]} />
           : <pre className="panel error" role="alert">{result.error}</pre>}
       </div>
     </div>
@@ -321,9 +364,10 @@ function VocabularyPage() {
 
 function App() {
   const route = useRoute();
+  // Keep edits separate per link for this tab's lifetime, without putting drafts in browser storage.
+  const drafts = useRef(new Map<string, SharedMechanism>());
   const content = useRef<HTMLDivElement>(null);
   const [theme, setTheme] = useTheme();
-  const example = route.page === 'mechanism' ? EXAMPLES.find(item => item.id === route.id)! : undefined;
   return <>
     <a className="skip-link" href="#content" onClick={event => {
       // The hash holds the route. Replacing it would unmount the editor and lose the draft.
@@ -332,9 +376,9 @@ function App() {
     }}>Skip to content</a>
     <Header route={route} theme={theme} onTheme={setTheme} />
     <div id="content" ref={content} tabIndex={-1}>
-      {example
-        ? <MechanismPage key={example.id} example={example} />
-        : route.page === 'visual-language' ? <VocabularyPage /> : <PlaygroundPage />}
+      {route.page === 'mechanism'
+        ? <MechanismPage key={route.id} example={EXAMPLES.find(item => item.id === route.id)!} />
+        : route.page === 'visual-language' ? <VocabularyPage /> : <PlaygroundPage key={route.path} path={route.path} drafts={drafts} />}
     </div>
     <footer className="site-footer">
       <span>Molecular Motion · MIT licensed</span>
