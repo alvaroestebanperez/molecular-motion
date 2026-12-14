@@ -208,6 +208,7 @@ ${cards(CAPABILITIES)}
 
 <section aria-labelledby="install">
 <h2 id="install">Install</h2>
+<p>To put an interactive figure on a website without installing packages, open <a href="/app/#/playground/example/gene-expression/elongation">a mechanism in the playground</a> and choose <strong>Share → Embed → Copy code</strong>. Paste the iframe into your page.</p>
 <p>Three packages, versioned together. They are ES modules for Node.js 20 or newer and for any bundler.</p>
 ${code('npm install @molecular-motion/core @molecular-motion/svg     # figures, with or without a browser\nnpm install @molecular-motion/core @molecular-motion/react   # the React player', 'Terminal')}
 <p>A mechanism is a list of actors and a list of steps. Each step is a list of actions on those actors:</p>

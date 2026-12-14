@@ -6,6 +6,8 @@ Before `1.0` the schema is not stable. A new `schemaVersion` may arrive in a min
 
 ## Unreleased
 
+- **Share → Embed** generates an iframe for an example or edited YAML. The standalone player supports a starting step, light and dark themes, optional controls and autoplay that respects reduced motion.
+
 - The viewer and playground can share an editable mechanism at the current step. Built-in examples use short links. Edited YAML travels in the URL fragment without a backend.
 
 - The playground reports invalid labels and other malformed display fields at their YAML paths. Correcting a field restores the preview. “Skip to content” moves focus without changing the route or losing edits.
