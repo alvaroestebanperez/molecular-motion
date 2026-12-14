@@ -52,6 +52,24 @@ describe('mechanism compiler', () => {
     expect(() => parseMechanism(yaml.replace('dna.lesion', 'dna.missing'))).toThrow(/steps\[0\]\.actions\[0\]\.target references unknown site/);
   });
 
+  it('distinguishes numeric YAML labels from quoted text', () => {
+    const labelled = yaml.replace('type: protein', 'type: protein\n    label: 123');
+    expect(() => parseMechanism(labelled)).toThrow('actors[1].label must be a string');
+    expect(parseMechanism(labelled.replace('123', '"123"')).actors[1]!.label).toBe('123');
+  });
+
+  it.each([
+    ['description: { text: First }', 'steps[0].description'],
+    ['duration: -1', 'steps[0].duration'],
+  ])('rejects invalid step metadata %s before playback', (field, path) => {
+    expect(() => parseMechanism(yaml.replace('title: Damage', 'title: Damage\n    ' + field))).toThrow(path);
+  });
+
+  it('reports a malformed sites collection before compilation', () => {
+    expect(() => parseMechanism(yaml.replace('type: protein', 'type: protein\n    sites: {}')))
+      .toThrow('actors[1].sites must be an array');
+  });
+
   it('rejects unknown actions and misspelled fields', () => {
     expect(() => parseMechanism(yaml.replace('type: cleave', 'type: explode'))).toThrow(/"explode" is not a registered action/);
     expect(() => parseMechanism(yaml.replace('actor: sensor', 'acter: sensor'))).toThrow(/acter is not a field of "bind"/);
@@ -230,6 +248,24 @@ describe('compartments', () => {
 });
 
 describe('action registry', () => {
+  it('bounds recursive alias validation at the same depth as resolution', () => {
+    const alias = (type: string, next: string) => defineAlias({
+      type, fields: {}, description: type, presentation: { verb: type },
+      expand: () => next === 'show' ? { type: next, actor: 'sensor' } : { type: next },
+    });
+    const registry = builtinRegistry.extend([
+      alias('cycle', 'other'), alias('other', 'cycle'),
+      ...Array.from({ length: 9 }, (_, i) => alias('a' + i, i ? 'a' + (i - 1) : 'show')),
+    ]);
+    const run = (type: string) => compileMechanism({
+      ...parseMechanism(yaml), steps: [{ id: 's', title: 'S', actions: [{ type }] }],
+    }, { registry });
+    expect(() => run('cycle')).toThrow(/steps\[0\]\.actions\[0\].*cycle.*expands too deeply/);
+    // Seven custom aliases and the built-in show alias reach a primitive in eight expansions.
+    expect(run('a6').at(0).actors.sensor!.visible).toBe(true);
+    expect(() => run('a7')).toThrow(MechanismValidationError);
+  });
+
   it('can be extended with custom primitives and aliases without touching the engine', () => {
     const registry = builtinRegistry.extend([
       defineAlias({

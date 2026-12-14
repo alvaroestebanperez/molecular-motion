@@ -4,7 +4,7 @@ import { instanceIds, INSTANCE_SEPARATOR } from './instances';
 import { extantIntervals, normalizeNucleicState, nucleicForm, nucleicLength, strandIntervals } from './nucleic';
 import { overlapsInterval, subtractInterval, type Interval } from './intervals';
 import { migrateV1, migrateV2, migrateV3, migrateV4, migrateV5, migrateV6 } from './migrate';
-import { BASE_FIELDS, type ActionRegistry, type FieldSpec } from './registry';
+import { BASE_FIELDS, MAX_ALIAS_DEPTH, type ActionRegistry, type FieldSpec } from './registry';
 import type { ActionSpec, ActorDefinition, AlignmentDefinition, MechanismDefinition, NucleicState } from './types';
 
 const ACTOR_TYPES = new Set(['dna', 'rna', 'protein', 'molecule', 'complex']);
@@ -44,6 +44,7 @@ export function validateMechanism(input: unknown, options: ValidateOptions = {})
   else {
     requiredString(value.mechanism.id, 'mechanism.id', issues);
     requiredString(value.mechanism.name, 'mechanism.name', issues);
+    optionalString(value.mechanism.description, 'mechanism.description', issues);
   }
   if (value.compartments !== undefined && !Array.isArray(value.compartments)) issues.push('compartments must be an array');
   if (!Array.isArray(value.actors) || value.actors.length === 0) issues.push('actors must be a non-empty array');
@@ -69,6 +70,8 @@ export function validateMechanism(input: unknown, options: ValidateOptions = {})
     const path = `actors[${index}]`;
     if (!isObject(actor)) return issues.push(`${path} must be an object`);
     requiredString(actor.id, `${path}.id`, issues);
+    for (const key of ['label', 'description', 'color']) optionalString(actor[key], `${path}.${key}`, issues);
+    if (actor.position !== undefined && !isPoint(actor.position)) issues.push(`${path}.position must be a point { x, y }`);
     const sites = new Set<string>();
     const copies = validateCopies(actor, path, issues);
     if (typeof actor.id === 'string') {
@@ -95,11 +98,17 @@ export function validateMechanism(input: unknown, options: ValidateOptions = {})
       if (!acid) issues.push(`${path}.nucleic is only allowed on dna and rna actors`);
       else validateNucleic(actor.nucleic, `${path}.nucleic`, issues);
     }
+    if (actor.sites !== undefined && !Array.isArray(actor.sites)) issues.push(`${path}.sites must be an array`);
     if (Array.isArray(actor.sites)) actor.sites.forEach((site, siteIndex) => {
       if (!isObject(site) || typeof site.id !== 'string' || !site.id) issues.push(`${path}.sites[${siteIndex}].id must be a non-empty string`);
       else if (sites.has(site.id)) issues.push(`${path}.sites duplicates "${site.id}"`);
       else sites.add(site.id);
-      if (isObject(site)) validateSiteGeometry(site, `${path}.sites[${siteIndex}]`, acid, issues);
+      if (isObject(site)) {
+        const at = `${path}.sites[${siteIndex}]`;
+        optionalString(site.label, `${at}.label`, issues);
+        optionalString(site.type, `${at}.type`, issues);
+        validateSiteGeometry(site, at, acid, issues);
+      }
     });
   });
 
@@ -107,12 +116,18 @@ export function validateMechanism(input: unknown, options: ValidateOptions = {})
   const alignments = validateAlignments(Array.isArray(value.alignments) ? value.alignments : [], acids, issues);
 
   const definition = { ...value, references, compartments, alignments } as unknown as MechanismDefinition;
+  // Primitive validators look up sites and interfaces on the typed definition.
+  const validDeclarations = issues.length === 0;
   const stepIds = new Set<string>();
   if (Array.isArray(value.steps)) value.steps.forEach((step, stepIndex) => {
     const path = `steps[${stepIndex}]`;
     if (!isObject(step)) return issues.push(`${path} must be an object`);
     requiredString(step.id, `${path}.id`, issues);
     requiredString(step.title, `${path}.title`, issues);
+    optionalString(step.description, `${path}.description`, issues);
+    if (step.duration !== undefined && (typeof step.duration !== 'number' || !Number.isFinite(step.duration) || step.duration < 0)) {
+      issues.push(`${path}.duration must be a non-negative number`);
+    }
     if (step.summary !== undefined) requiredString(step.summary, `${path}.summary`, issues);
     if (step.keyEvents !== undefined && (!Array.isArray(step.keyEvents) || step.keyEvents.some(event => typeof event !== 'string' || !event.trim()))) {
       issues.push(`${path}.keyEvents must be an array of non-empty strings`);
@@ -139,7 +154,7 @@ export function validateMechanism(input: unknown, options: ValidateOptions = {})
     validateAction(node, path);
   }
 
-  function validateAction(action: Record<string, unknown>, path: string, expandedFrom?: string): void {
+  function validateAction(action: Record<string, unknown>, path: string, expandedFrom?: string, depth = 0): void {
     const at = expandedFrom ? `${path} (expanded from "${expandedFrom}")` : path;
     if (typeof action.type !== 'string') { issues.push(`${at}.type must be a string`); return; }
     const definitionEntry = registry.get(action.type);
@@ -152,9 +167,11 @@ export function validateMechanism(input: unknown, options: ValidateOptions = {})
     for (const [key, spec] of Object.entries(fields)) validateField(action[key], spec, `${at}.${key}`, refs, issues);
     if (issues.length > before) return;
     if (definitionEntry.kind === 'primitive') {
-      definitionEntry.validate?.(action as ActionSpec, { definition, issue: message => issues.push(`${at}: ${message}`) });
+      if (validDeclarations) definitionEntry.validate?.(action as ActionSpec, { definition, issue: message => issues.push(`${at}: ${message}`) });
+    } else if (depth >= MAX_ALIAS_DEPTH) {
+      issues.push(`${path}: Alias "${expandedFrom ?? action.type}" expands too deeply`);
     } else {
-      validateAction(definitionEntry.expand(action as ActionSpec) as Record<string, unknown>, path, expandedFrom ?? action.type);
+      validateAction(definitionEntry.expand(action as ActionSpec) as Record<string, unknown>, path, expandedFrom ?? action.type, depth + 1);
     }
   }
 
@@ -244,7 +261,7 @@ function validateNucleic(nucleic: unknown, path: string, issues: string[]) {
  * beyond an optional `Point`.
  */
 function validateSiteGeometry(site: Record<string, unknown>, path: string, acid: NucleicDescriptor | undefined, issues: string[]) {
-  if (site.position !== undefined && !(isObject(site.position) && typeof site.position.x === 'number' && typeof site.position.y === 'number')) {
+  if (site.position !== undefined && !isPoint(site.position)) {
     issues.push(`${path}.position must be a point { x, y }${typeof site.position === 'string' ? '; use `at` for a coordinate' : ''}`);
   }
   if (!acid) {
@@ -451,6 +468,14 @@ function validateReferences(references: unknown[], issues: string[]): Set<string
     if (!Object.keys(IDENTIFIERS).some(key => key in reference)) issues.push(`${path} needs at least one of: pmid, doi, reactome, url`);
   });
   return ids;
+}
+
+function isPoint(value: unknown) {
+  return isObject(value) && Number.isFinite(value.x) && Number.isFinite(value.y);
+}
+
+function optionalString(value: unknown, path: string, issues: string[]) {
+  if (value !== undefined && typeof value !== 'string') issues.push(`${path} must be a string`);
 }
 
 function requiredString(value: unknown, path: string, issues: string[]) {

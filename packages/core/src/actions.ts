@@ -50,7 +50,7 @@ export const bind = definePrimitive<BindAction>({
     ctx.requirePresent(targetInstance);
     actor.visible = true;
     if (isNucleicActor(instanceDefinition(ctx.definition, targetInstance)!)) {
-      requireExtantSite(state, ctx, action.target);
+      requireExtantSite(ctx, action.target);
       if (state.occupancy[occupancyId(actor.id, targetInstance)]?.span) ctx.fail(`"${actor.id}" already occupies ${targetInstance}; vacate it first`);
       detachAnonymous(state, actor.id);
       addOccupancy(state, actor.id, targetInstance, site);
@@ -133,7 +133,7 @@ export const occupy = definePrimitive<OccupyAction>({
     if (state.occupancy[occupancyId(actor.id, acid)]) ctx.fail(`"${actor.id}" is already on ${acid}; vacate it first`);
     const footprint = instanceDefinition(ctx.definition, actor.id)!.footprint;
     const excised = excisedOf(state.actors[acid]);
-    requireExtantSite(state, ctx, action.target);
+    requireExtantSite(ctx, action.target);
     // A footprint counts extant nucleotides (RFC 0007 §6.2): anchored at a point it follows covalent order across a junction.
     let span: { from: number; to: number };
     if (action.span) span = extantHull(state, ctx, acid, { from: action.span[0], to: action.span[1] });
@@ -174,7 +174,7 @@ export const coat = definePrimitive<CoatAction>({
   apply(state, action, ctx) {
     const { acid, site } = occupancyTarget(action.target, ctx);
     const excised = excisedOf(state.actors[acid]);
-    requireExtantSite(state, ctx, action.target);
+    requireExtantSite(ctx, action.target);
     const span = extantHull(state, ctx, acid, action.span ? { from: action.span[0], to: action.span[1] } : { from: site!.span![0], to: site!.span![1] });
     const sizes = action.actors.map(instance => instanceDefinition(ctx.definition, instance)!.footprint!.length);
     const total = sizes.reduce((sum, size) => sum + size, 0);
@@ -243,12 +243,12 @@ export const setState = definePrimitive<SetStateAction>({
     if (isSite && (action.visible !== undefined || action.activity !== undefined)) ctx.issue('visible and activity apply to actors, not sites');
     if (!isSite && action.lesion !== undefined) ctx.issue('lesion applies to a site (actor.site)');
   },
-  apply(state, action, ctx) {
+  apply(_state, action, ctx) {
     if (action.lesion !== undefined) {
       const site = ctx.site(action.target);
       // A break is read at the boundary, a base lesion at the nucleotide (RFC 0007 D14). Clearing follows the lesion that is there.
       const lesion = action.lesion === 'none' ? site.lesion : action.lesion;
-      requireExtantSite(state, ctx, action.target, { base: !lesion || !BREAKS.includes(lesion) });
+      requireExtantSite(ctx, action.target, { base: !lesion || !BREAKS.includes(lesion) });
       if (action.lesion === 'none') delete site.lesion;
       else site.lesion = action.lesion;
       return;
@@ -358,8 +358,8 @@ export const cleave = definePrimitive<CleaveAction>({
       ctx.issue(`a double-strand break cuts both strands, but site "${action.target}" is on the ${site.strand} strand`);
     }
   },
-  apply(state, action, ctx) {
-    requireExtantSite(state, ctx, action.target);
+  apply(_state, action, ctx) {
+    requireExtantSite(ctx, action.target);
     ctx.site(action.target).lesion = action.lesion ?? 'single-strand-break';
   },
 });
@@ -372,7 +372,7 @@ export const ligate = definePrimitive<LigateAction>({
   presentation: { verb: 'ligates' },
   validate(action, ctx) { requireNucleicAcid(action.target, ctx); },
   apply(_state, action, ctx) {
-    requireExtantSite(_state, ctx, action.target);
+    requireExtantSite(ctx, action.target);
     const site = ctx.site(action.target);
     if (!site.lesion || !BREAKS.includes(site.lesion)) ctx.fail(`no strand break to ligate at "${action.target}"`);
     // A ligase seals adjacent ends only: a strand still missing nucleotides at the break has a gap, not a nick.
@@ -438,10 +438,10 @@ const siteExcised = (excised: readonly Interval[], site: Pick<ActorSite, 'at' | 
  * junction, unless the action reads it as a base (`base`): then `at` is still the nucleotide [at, at + 1),
  * which at the lower end was excised (D14).
  */
-function requireExtantSite(state: MechanismState, ctx: ApplyContext, reference: string, options: { base?: boolean } = {}): void {
+function requireExtantSite(ctx: ApplyContext, reference: string, options: { base?: boolean } = {}): void {
   const located = locate(reference, ctx.definition);
   if (!located || !isNucleicActor(located.acid)) return;
-  const excised = excisedOf(state.actors[actorOf(reference)]);
+  const excised = excisedOf(ctx.requirePresent(located.acid.id));
   if (siteExcised(excised, located.site)) ctx.fail(`site "${reference}" was excised`);
   if (options.base && located.site.at !== undefined && intervalAt(excised, located.site.at)) ctx.fail(`the nucleotide at "${reference}" was excised`);
 }
@@ -501,7 +501,7 @@ export const resect = definePrimitive<ResectAction>({
   presentation: { verb: 'resects' },
   validate(action, ctx) { requireCoordinate(action.target, ctx, { point: true }); },
   apply(_state, action, ctx) {
-    requireExtantSite(_state, ctx, action.target);
+    requireExtantSite(ctx, action.target);
     const lesion = ctx.site(action.target).lesion;
     if (!lesion || !BREAKS.includes(lesion)) ctx.fail(`no strand break to resect at "${action.target}"`);
     const { acid, site, actor } = strandTarget(action.target, ctx);
@@ -560,7 +560,7 @@ export const extend = definePrimitive<ExtendAction>({
   presentation: { verb: 'extends', tone: 'activating' },
   validate(action, ctx) { requireCoordinate(action.target, ctx, { point: true }); },
   apply(_state, action, ctx) {
-    requireExtantSite(_state, ctx, action.target);
+    requireExtantSite(ctx, action.target);
     const { acid, site, actor, state, length } = strandTarget(action.target, ctx);
     const at = site.at!;
     const duplex = nucleicForm(acid) === 'duplex';
@@ -692,7 +692,7 @@ export const unwind = definePrimitive<UnwindAction>({
     if (site?.span && action.length !== undefined) ctx.issue(`length is not used with a span; "${action.target}" already gives the bubble`);
   },
   apply(_state, action, ctx) {
-    requireExtantSite(_state, ctx, action.target);
+    requireExtantSite(ctx, action.target);
     const { site, actor, state, length } = strandTarget(action.target, ctx);
     // A bubble is a stretch of extant nucleotides: centred on a point it is counted along the covalent order.
     const half = Math.floor((action.length ?? 0) / 2);
@@ -724,7 +724,7 @@ export const anneal = definePrimitive<AnnealAction>({
   presentation: { verb: 'anneals' },
   validate(action, ctx) { requireCoordinate(action.target, ctx, { duplex: true }); },
   apply(_state, action, ctx) {
-    requireExtantSite(_state, ctx, action.target);
+    requireExtantSite(ctx, action.target);
     const { site, actor, state } = strandTarget(action.target, ctx);
     const probe = siteInterval(site)!;
     const found = state.open.find(region => region.from <= probe.to && probe.from <= region.to)
@@ -792,7 +792,7 @@ export const pair = definePrimitive<PairAction>({
     ctx.requirePresent(action.with);
     const site = locate(action.target, ctx.definition)?.site;
     const range = action.span ? { from: action.span[0], to: action.span[1] } : { from: site!.span![0], to: site!.span![1] };
-    requireExtantSite(state, ctx, action.target);
+    requireExtantSite(ctx, action.target);
     requireUnexcised(state, ctx, acid, range);
     const named = action.strand ?? (site?.strand === 'top' || site?.strand === 'bottom' ? site.strand : undefined);
     const conflicts = (['top', 'bottom'] as const).map(strand => pairingConflicts(state, ctx.definition, { acid, strand, ...range }));
@@ -975,7 +975,7 @@ export const reconnectStrands = definePrimitive<ReconnectStrandsAction>({
   },
   apply(state, action, ctx) {
     const ends = [action.target, action.with].map(reference => ({ reference, ...strandTarget(reference, ctx) }));
-    for (const end of ends) requireExtantSite(state, ctx, end.reference);
+    for (const end of ends) requireExtantSite(ctx, end.reference);
     const [a, b] = ends as [typeof ends[number], typeof ends[number]];
     const strand = action.strand ?? definiteStrand(a.acid, a.site)!;
     const points = ends.map(end => ({ acid: end.acid.id, strand, at: end.site.at! })) as [StrandPoint, StrandPoint];

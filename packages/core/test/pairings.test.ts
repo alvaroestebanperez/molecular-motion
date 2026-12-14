@@ -82,6 +82,24 @@ describe('schema v5 and alignments (RFC 0006 §4)', () => {
 });
 
 describe('pairing between strands of two molecules (RFC 0006 §3, §5)', () => {
+  it('distinguishes absent molecules from hidden ones across synthesis and degradation', () => {
+    const doc = document([[], [{ type: 'synthesize', product: 'chromosome' }], [
+      { type: 'hide', actor: 'chromosome' },
+    ], [{ type: 'degrade', actor: 'chromosome' }]]);
+    const compiled = compileMechanism({ ...doc, actors: [{ ...ACTORS[0], initial: { present: false } }, ...ACTORS.slice(1)] });
+    expect([0, 1, 2, 3].map(i => partners(compiled.at(i), 'chromosome', 'top', 10, 20)))
+      .toEqual([['10-20:absent'], ['10-20:cis'], ['10-20:cis'], ['10-20:absent']]);
+  });
+
+  it.each(['cleave', 'ligate', 'damage', 'repair'])('rejects %s on an absent molecule', type => {
+    const action = { type, target: 'chromosome.break' };
+    const doc = document([[action], [{ type: 'synthesize', product: 'chromosome' }]]);
+    expect(() => compileMechanism({ ...doc, actors: [{ ...ACTORS[0], initial: { present: false } }, ...ACTORS.slice(1)] }))
+      .toThrow('steps[0].actions[0]: "chromosome" is not present');
+    expect(() => mechanism([[{ type: 'degrade', actor: 'chromosome' }, action]]))
+      .toThrow('steps[0].actions[1]: "chromosome" is not present');
+  });
+
   it('pairs the unpaired strand with the aligned strand of the other molecule, stored once', () => {
     const snapshot = mechanism([invaded]).at(0);
     expect(snapshot.pairings).toEqual({
