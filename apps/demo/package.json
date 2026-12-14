@@ -12,6 +12,8 @@
     "@molecular-motion/core": "*",
     "@molecular-motion/react": "*",
     "@molecular-motion/svg": "*",
+    "gifenc": "^1.0.3",
+    "mediabunny": "^1.66.7",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "yaml": "^2.8.0"

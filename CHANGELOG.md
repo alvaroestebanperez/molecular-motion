@@ -6,6 +6,8 @@ Before `1.0` the schema is not stable. A new `schemaVersion` may arrive in a min
 
 ## Unreleased
 
+- The viewer and playground export a whole mechanism or a range of steps as a looping GIF or silent video (MP4 or WebM, depending on browser support). Choose the time per step, theme and optional step titles. Rendering runs locally and can be cancelled.
+
 - **Share → Embed** generates an iframe for an example or edited YAML. The standalone player supports a starting step, light and dark themes, optional controls and autoplay that respects reduced motion.
 
 - The viewer and playground can share an editable mechanism at the current step. Built-in examples use short links. Edited YAML travels in the URL fragment without a backend.

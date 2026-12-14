@@ -309,7 +309,7 @@ function example(page: ExamplePage): Page {
 
 <section>
 <h2 id="figure">${escapeHtml(definition.mechanism.name)}</h2>
-<p>Step through the mechanism with the controls or the arrow keys, or <a href="/app/#/mechanisms/${definition.mechanism.id}">open it in the viewer</a> for the timeline, the thumbnails and SVG or PNG export.</p>
+<p>Step through the mechanism with the controls or the arrow keys, or <a href="/app/#/mechanisms/${definition.mechanism.id}">open it in the viewer</a> to explore the timeline, save a step as SVG or PNG, or download an animated GIF or video.</p>
 ${figure(mechanism, page.poster)}
 </section>
 

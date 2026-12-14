@@ -17,7 +17,7 @@
 
 </div>
 
-Molecular Motion is an open-source TypeScript library for interactive molecular biology visualizations. Describe molecules and events in YAML or JSON. The library lays out the SVG, animates changes in a React player and exports individual steps as SVG or PNG.
+Molecular Motion is an open-source TypeScript library for interactive molecular biology visualizations. Describe molecules and events in YAML or JSON. The library lays out the SVG, animates changes in a React player and exports individual steps as SVG or PNG. The [web app](https://molecular-motion.alvaroesteban.dev/app/) also exports [animated GIFs and video](#animated-gif-and-video).
 
 ## Try it in your browser
 
@@ -257,6 +257,21 @@ const state = mechanism.at('recruitment');
 
 ## Export
 
+### Animated GIF and video
+
+1. Open a mechanism in the [viewer](https://molecular-motion.alvaroesteban.dev/app/#/mechanisms/parp1-ssb-repair) or edit your own in the [playground](https://molecular-motion.alvaroesteban.dev/app/#/playground).
+2. Choose **GIF / Video** and pick the format. The full mechanism is selected by default. Try steps 5 through 8 of DNA repair for a short clip of PARP1 binding, PARylation and XRCC1 recruitment.
+3. Set the time per step (1–4 seconds), light or dark theme and optional step titles. Select **Download**. You can cancel while the file is rendering.
+
+| Format | Output |
+| --- | --- |
+| Animated GIF | 800 × 450, looping, with transitions sampled at 10 fps |
+| Video | 1280 × 720, 24 fps, silent MP4 (H.264) or WebM (VP9) |
+
+The browser renders locally from the selected steps. Each step takes the chosen time, including its transition, regardless of playback speed or YAML durations. Video needs WebCodecs on HTTPS or localhost. The app prefers MP4, offers WebM if H.264 is unavailable and keeps GIF available if neither video encoder is supported.
+
+### SVG and PNG
+
 Any step can be saved as a figure for a manuscript, slide or poster. `exportSvg` produces a standalone file: styles embedded, the theme resolved (`light` or `dark`, never the viewer's OS preference), an explicit pixel size, no interactive roles, and every animation frozen in its final state. Callouts that the interactive viewer lets overflow the canvas are kept by growing the `viewBox`. In the browser, `exportPng` rasterises that file.
 
 ```ts
@@ -364,7 +379,7 @@ npm run dev
 - [ ] Themes and renderer/action plugin APIs
 - [ ] Framework-agnostic Web Component
 - [x] Export to standalone SVG and PNG
-- [ ] Export to video
+- [x] Export animated GIF and video from the viewer and playground
 - [ ] Visual editor and schema-aware YAML language service
 - [x] Published npm packages: [`@molecular-motion/core`](https://www.npmjs.com/package/@molecular-motion/core), [`@molecular-motion/svg`](https://www.npmjs.com/package/@molecular-motion/svg) and [`@molecular-motion/react`](https://www.npmjs.com/package/@molecular-motion/react)
 - [ ] Stable `1.0` schema

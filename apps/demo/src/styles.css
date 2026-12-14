@@ -77,12 +77,12 @@ h1, h2, h3 { letter-spacing: -.012em; }
 .collapse[aria-expanded="false"] svg { transform: rotate(180deg); }
 .viewer__stage { grid-area: stage; align-self: start; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
 .viewer__stage:fullscreen { border-radius: 0; background: var(--surface); }
-.viewer__caption { padding: 22px 28px 14px; }
+.viewer__caption { padding: 16px 22px 14px; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px; }
+.viewer__caption > h2, .viewer__caption > span { grid-column: 1 / -1; }
 .viewer__caption > p { margin: 0 0 4px; color: var(--muted); font-size: 13.5px; font-weight: 500; }
 .viewer__caption h2 { margin: 0; font-size: clamp(20px, 2vw, 25px); font-weight: 700; line-height: 1.25; }
 .viewer__caption > span { display: block; margin-top: 6px; color: var(--muted); font-size: 15px; }
-.viewer__caption { position: relative; padding-right: 224px; }
-.viewer__export { position: absolute; top: 20px; right: 24px; display: flex; gap: 6px; }
+.viewer__export { grid-row: 1; grid-column: 2; display: flex; flex-wrap: wrap; gap: 6px; }
 .viewer__export > button { padding: 5px 11px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--muted); font-size: 12.5px; font-weight: 600; letter-spacing: .02em; cursor: pointer; }
 .viewer__export > button:hover { color: var(--ink); border-color: var(--accent); }
 .viewer__export > button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -101,8 +101,8 @@ h1, h2, h3 { letter-spacing: -.012em; }
   .site-header__tools { gap: 8px; }
   .search { width: 180px; }
   .viewer { grid-template-columns: minmax(0, 1fr); grid-template-areas: "stage" "thumbs" "details" "steps"; padding-inline: 12px; }
-  .viewer__caption { padding: 16px 16px 10px; }
-  .viewer__export { position: static; margin-top: 10px; }
+  .viewer__caption { display: block; padding: 16px 16px 10px; }
+  .viewer__export { margin-top: 10px; }
   .viewer__controls { padding: 12px; }
 }
 @media (max-width: 520px) {
@@ -155,11 +155,13 @@ h1, h2, h3 { letter-spacing: -.012em; }
 /* ---- Share links ---- */
 
 .share { display: inline-flex; align-items: center; justify-content: center; gap: 7px; }
-.playground__heading > .share, .share-dialog__link button {
+.playground__actions { display: flex; gap: 8px; }
+.playground__actions > button, .share-dialog__link button {
   padding: 10px 16px; border: 0; border-radius: 9px; font: inherit; font-size: 14px; font-weight: 600;
   color: var(--surface); background: var(--accent); cursor: pointer;
 }
-.share:disabled, .share-dialog__link button:disabled { opacity: .55; cursor: not-allowed; }
+.playground__actions > .movie { background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
+.share:disabled, .movie:disabled, .share-dialog button:disabled { opacity: .55; cursor: not-allowed; }
 .share-dialog {
   width: min(460px, calc(100% - 32px)); padding: 24px; border: 1px solid var(--line); border-radius: 16px;
   color: var(--ink); background: var(--surface); box-shadow: 0 16px 70px -18px #02061766;
@@ -173,7 +175,13 @@ h1, h2, h3 { letter-spacing: -.012em; }
 .share-dialog [role=status] { color: var(--muted); font-size: 14px; }
 .share-dialog [role=status]:not(:empty) { margin-top: 12px; }
 .share-dialog [role=alert] { color: var(--alert); margin-bottom: 0; }
+.movie-dialog fieldset { margin: 0; padding: 0; border: 0; min-width: 0; font-size: 14px; }
+.movie-dialog .share-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.movie-dialog .share-dialog__link button, .movie-dialog progress { width: 100%; }
+.movie-dialog progress { accent-color: var(--accent); margin-bottom: 12px; }
+.movie-dialog [role=status] { overflow-wrap: anywhere; }
 @media (max-width: 440px) {
+  .movie-dialog .share-options label:nth-child(-n + 2) { grid-column: 1 / -1; }
   .playground--shared h1 { font-size: 19px; line-height: 1.25; }
   .playground--shared .playground__heading { align-items: start; font-size: 14px; }
   .share-dialog { padding: 18px; }
