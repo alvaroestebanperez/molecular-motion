@@ -1,0 +1,52 @@
+name: Publish wiki
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/wiki/**'
+      - 'scripts/wiki.mjs'
+      - '.github/workflows/wiki.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-wiki
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'alvaroestebanperez/molecular-motion' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check out the current wiki
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git -c 'credential.helper=!gh auth git-credential' clone --depth=1 \
+            "https://github.com/${GITHUB_REPOSITORY}.wiki.git" "$RUNNER_TEMP/wiki"
+      - name: Render guides and commit changes
+        run: |
+          node scripts/wiki.mjs "$RUNNER_TEMP/wiki"
+          cd "$RUNNER_TEMP/wiki"
+          git add -- '*.md'
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -m "docs: sync guides from $(git -C "$GITHUB_WORKSPACE" rev-parse --short HEAD)"
+            echo "WIKI_CHANGED=true" >> "$GITHUB_ENV"
+          fi
+      - name: Publish to the default wiki branch
+        if: env.WIKI_CHANGED == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: git -C "$RUNNER_TEMP/wiki" -c 'credential.helper=!gh auth git-credential' push origin HEAD

@@ -86,7 +86,7 @@ ${page.gallery ? `<script type="module" src="${assets.gallery}"></script>` : ''}
 <a href="/app/">Viewer</a>
 <a href="/app/#/playground">Playground</a>
 <a href="/app/#/visual-language">Visual language</a>
-<a href="${DOCS}/language.md">Documentation</a>
+<a href="${REPOSITORY}/wiki">Documentation</a>
 <a href="${REPOSITORY}">GitHub</a>
 </nav>
 </header>
@@ -255,6 +255,7 @@ ${exampleCards()}
 
 <section aria-labelledby="links">
 <h2 id="links">Documentation and source</h2>
+<p>New to Molecular Motion? <a href="${REPOSITORY}/wiki/Getting-Started">Make your first animation in five minutes</a> or <a href="${REPOSITORY}/wiki/Biological-Tutorials">try three exercises for the classroom</a>.</p>
 <ul class="plain">
 <li><a href="${DOCS}/language.md">The language</a>: every part of a mechanism document.</li>
 <li><a href="${DOCS}/actions.md">Actions</a>: every action, with its fields.</li>
@@ -443,6 +444,7 @@ ${pages.map(page => `- [${page.title}](${url(page.path)}): ${page.description}`)
 
 ## Documentation
 
+- [Wiki](${REPOSITORY}/wiki) with tutorials, sharing instructions and developer guides
 - [README](${REPOSITORY}#readme): installation and usage
 - [The language](${DOCS}/language.md): every part of a mechanism document
 - [Actions](${DOCS}/actions.md): every action a step can contain

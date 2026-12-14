@@ -4,7 +4,7 @@
 
 **Turn YAML into animated molecular biology diagrams.**
 
-[Try the playground](https://molecular-motion.alvaroesteban.dev/app/#/playground) · [Community gallery](https://molecular-motion.alvaroesteban.dev/examples/) · [Embed](#embed-a-figure) · [Install](#install) · [Documentation](#documentation)
+[Try the playground](https://molecular-motion.alvaroesteban.dev/app/#/playground) · [Community gallery](https://molecular-motion.alvaroesteban.dev/examples/) · [Wiki](https://github.com/alvaroestebanperez/molecular-motion/wiki) · [Embed](#embed-a-figure) · [Install](#install) · [Reference](#documentation)
 
 <a href="https://molecular-motion.alvaroesteban.dev/examples/dna-repair/"><img src="docs/assets/molecular-motion.gif" width="960" alt="Four steps of DNA repair. As the corresponding YAML is highlighted, PARP1 binds a break in DNA, a PAR chain grows and XRCC1 arrives."></a>
 
@@ -302,6 +302,14 @@ const figure = exportSvg(buildSvgScene(mechanism.at('recruitment')), { theme: 'a
 For the seven steps of the gene-expression example this takes the inlined SVG from 576 KB (two themes, a stylesheet in each) to about 208 KB. `theme: 'auto'` is for inlined figures: a file opened on its own, or used as an image, has no page to follow and is drawn light.
 
 ## Documentation
+
+**[Explore the wiki](https://github.com/alvaroestebanperez/molecular-motion/wiki)** or [read the guides in this repository](docs/wiki/Home.md).
+
+- [Make your first animation in five minutes](docs/wiki/Getting-Started.md) and [write a mechanism from scratch](docs/wiki/YAML-Guide.md).
+- [Teach with three interactive exercises](docs/wiki/Biological-Tutorials.md) and [export a clip for class](docs/wiki/Export-and-Share.md).
+- [Build with React or Node.js](docs/wiki/Developer-Guide.md) and [troubleshoot common problems](docs/wiki/FAQ.md).
+
+### Technical reference
 
 - [The language](docs/language.md): every part of a mechanism document.
 - [Actions](docs/actions.md): every action a step can contain, generated from the compiler.

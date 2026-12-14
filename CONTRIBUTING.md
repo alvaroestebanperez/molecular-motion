@@ -44,6 +44,24 @@ Run the complete validation suite before submitting a pull request:
 npm run check
 ```
 
+## Improve the wiki
+
+Edit [the English guides](docs/wiki/Home.md) in `docs/wiki/` and open a pull request. Link to other pages with relative Markdown paths such as `[Getting started](Getting-Started.md)`. Link back to technical references such as `../language.md` instead of maintaining another copy. Add new guides to both `Home.md` and `_Sidebar.md`.
+
+Run `node scripts/wiki.mjs` to validate local destinations, or pass an empty temporary directory as the argument to preview the published files. Run `npm test -- scripts/wiki.test.mjs` to check navigation, examples and publication safeguards.
+
+### Publishing the wiki
+
+The [Publish wiki workflow](.github/workflows/wiki.yml) runs on changes to the guides or publisher on `main`. It uses the repository's built-in token and pushes a regular commit only when output changes. To retry, run **Publish wiki** on `main` from Actions.
+
+GitHub requires an initial page before a wiki can be cloned. For a fresh repository, enable Wikis, create **Home** in the GitHub Wiki tab with this exact Markdown and save it once.
+
+```markdown
+Welcome to the Molecular Motion wiki! [Explore the gallery](https://molecular-motion.alvaroesteban.dev/examples/).
+```
+
+The publisher checks the previous contents before writing. If someone edits a managed page directly, preserve the change in a source PR, then restore the last generated version in the wiki history and rerun the workflow. Unrelated pages are left alone. When renaming a page, keep the old name as a short link to the new one so published links still work.
+
 ## Project principles
 
 1. Definitions express molecular biology; renderers decide how it looks.
