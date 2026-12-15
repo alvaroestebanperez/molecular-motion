@@ -85,18 +85,22 @@ Publishing is authenticated by [npm Trusted Publishing](https://docs.npmjs.com/t
 
 ### A release
 
-1. Set the same version in `packages/core`, `packages/svg` and `packages/react`, and in the dependency ranges between them. Move the entries of `CHANGELOG.md` under that version.
+1. Set the same version in `packages/core`, `packages/svg` and `packages/react`, update their internal dependency ranges and refresh `package-lock.json`. Move the entries of `CHANGELOG.md` under that version. Prepare the GitHub release notes in `docs/releases/v<version>.md`, distinguishing package changes from web app features.
 2. Run `npm run check`, then `npm run build && npm run check:pack`. The second packs the three packages, installs the tarballs into an empty project and renders from there.
 3. Merge to `main`.
-4. Tag that commit of `main` with the version, and push the tag:
+4. Verify the merged commit on `main` and tag it with the version. Pushing this tag starts npm publication.
 
    ```bash
-   git checkout main && git pull
-   git tag v0.1.0
-   git push origin v0.1.0
+   git switch main && git pull --ff-only
+   git log -1 --oneline
+   # After checking that this is the intended release commit
+   tag="v$(node -p "require('./packages/core/package.json').version")"
+   git tag "$tag"
+   git push origin "refs/tags/$tag"
    ```
 
 5. The workflow checks that the tag is the version of all three packages and a commit of `main`, runs both checks again, and publishes `core`, then `svg`, then `react`. If any check fails, nothing is published. npm attaches provenance on its own.
+6. Wait for the Release workflow to succeed. Confirm the three versions on npm, then publish the GitHub release draft for that existing tag. Check the notes, download links and any attached media before announcing it.
 
 A run that fails after publishing one or two of the packages can be started again: a version already on the registry is skipped.
 
