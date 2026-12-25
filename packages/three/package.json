@@ -1,0 +1,66 @@
+{
+  "name": "@molecular-motion/three",
+  "version": "0.3.1",
+  "description": "Interactive three.js figures of molecular biology mechanisms: draws a Molecular Motion scene with protein surfaces, a real double helix and labels.",
+  "keywords": [
+    "biology",
+    "visualization",
+    "molecular-biology",
+    "molecular-visualization",
+    "biological-visualization",
+    "scientific-visualization",
+    "interactive-visualization",
+    "cell-biology",
+    "bioinformatics",
+    "dna",
+    "rna",
+    "protein",
+    "typescript",
+    "animation",
+    "threejs",
+    "webgl",
+    "3d"
+  ],
+  "homepage": "https://molecular-motion.alvaroesteban.dev/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alvaroestebanperez/molecular-motion.git",
+    "directory": "packages/three"
+  },
+  "bugs": "https://github.com/alvaroestebanperez/molecular-motion/issues",
+  "author": "Álvaro Esteban",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup src/index.ts --format esm --dts --clean --external three",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@molecular-motion/svg": "^0.3.1"
+  },
+  "peerDependencies": {
+    "three": ">=0.162.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "three": "^0.187.0"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

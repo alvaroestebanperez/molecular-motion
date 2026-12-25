@@ -190,18 +190,30 @@ function moleculeDrawing(topology: Exclude<SmallMoleculeTopology, { kind: 'ion' 
   return drawing;
 }
 
-/**
- * Atoms of a topology glyph as circles in local coordinates, centred exactly as `renderSmallMoleculePrimitive`
- * centres them at `scale`. Layout code uses it so contact and spacing match what is drawn.
- */
-export function smallMoleculeAtoms(topology: SmallMoleculeTopology, scale = 1): { x: number; y: number; r: number }[] {
-  if (topology.kind === 'ion') return [{ x: 0, y: 0, r: 12 * (topology.size ?? 1) * scale }];
+/** A topology glyph as atoms and the bonds between them, in the coordinates of `smallMoleculeAtoms`. An ion has no element. */
+export interface SmallMoleculeGeometry { atoms: { x: number; y: number; r: number; element?: MoleculeElement }[]; bonds: [MPoint, MPoint][] }
+
+/** The geometry `renderSmallMoleculePrimitive` draws at `scale`, centred as it centres it, for a renderer other than SVG. */
+export function smallMoleculeGeometry(topology: SmallMoleculeTopology, scale = 1): SmallMoleculeGeometry {
+  if (topology.kind === 'ion') return { atoms: [{ x: 0, y: 0, r: 12 * (topology.size ?? 1) * scale }], bonds: [] };
   const drawing = moleculeDrawing(topology);
   const extents = [...drawing.atoms.map(a => [a.p, a.r] as const), ...drawing.charges.map(p => [p, 3.4] as const)];
   const cx = (Math.min(...extents.map(([p, r]) => p.x - r)) + Math.max(...extents.map(([p, r]) => p.x + r))) / 2;
   const cy = (Math.min(...extents.map(([p, r]) => p.y - r)) + Math.max(...extents.map(([p, r]) => p.y + r))) / 2;
-  return drawing.atoms.map(a => ({ x: (a.p.x - cx) * scale, y: (a.p.y - cy) * scale, r: a.r * scale }));
+  const at = (p: MPoint): MPoint => ({ x: (p.x - cx) * scale, y: (p.y - cy) * scale });
+  const rings = drawing.rings.flatMap(ring => ring.map((p, i): [MPoint, MPoint] => [p, ring[(i + 1) % ring.length]!]));
+  return {
+    atoms: drawing.atoms.map(a => ({ ...at(a.p), r: a.r * scale, element: a.el })),
+    bonds: [...drawing.bonds, ...drawing.doubles, ...rings].map(([a, b]) => [at(a), at(b)]),
+  };
 }
+
+/**
+ * Atoms of a topology glyph as circles in local coordinates, centred exactly as `renderSmallMoleculePrimitive`
+ * centres them at `scale`. Layout code uses it so contact and spacing match what is drawn.
+ */
+export const smallMoleculeAtoms = (topology: SmallMoleculeTopology, scale = 1): { x: number; y: number; r: number }[] =>
+  smallMoleculeGeometry(topology, scale).atoms.map(({ x, y, r }) => ({ x, y, r }));
 
 function renderMoleculeTopology(options: SmallMoleculeOptions & { topology: SmallMoleculeTopology }): string {
   const x = options.x ?? 0; const y = options.y ?? 0; const scale = options.scale ?? 1; const { topology } = options;

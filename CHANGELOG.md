@@ -1,10 +1,14 @@
 # Changelog
 
-The three packages, `@molecular-motion/core`, `@molecular-motion/svg` and `@molecular-motion/react`, are versioned and released together.
+The packages, `@molecular-motion/core`, `@molecular-motion/svg`, `@molecular-motion/react` and `@molecular-motion/three`, are versioned and released together.
 
 Before `1.0` the schema is not stable. A new `schemaVersion` may arrive in a minor release; documents written for an earlier one keep loading, migrated automatically.
 
 ## Unreleased
+
+- New optional package `@molecular-motion/three`: draws a scene with three.js, with proteins as surfaces, a right-handed double helix, lipid bilayers and labels that place themselves. SVG remains the renderer for export, thumbnails and browsers without WebGL.
+- The mechanism viewer has a 2D/3D switch. three.js is only downloaded when a reader chooses 3D, and downloads still use the SVG figure.
+- `@molecular-motion/svg` exports the geometry another renderer needs (`helixY`, `strandRelaxation`, `actorParticles`, `actorChainGeometry`, `joinGeometry`, `coordinateMapOf`, `smallMoleculeGeometry` and others). What it draws has not changed.
 
 ## 0.3.1
 

@@ -8,6 +8,7 @@ export default defineConfig({
       '@molecular-motion/core/yaml': fileURLToPath(new URL('./packages/core/src/yaml.ts', import.meta.url)),
       '@molecular-motion/core': fileURLToPath(new URL('./packages/core/src/index.ts', import.meta.url)),
       '@molecular-motion/svg': fileURLToPath(new URL('./packages/svg/src/index.ts', import.meta.url)),
+      '@molecular-motion/three': fileURLToPath(new URL('./packages/three/src/index.ts', import.meta.url)),
       '@molecular-motion/react': fileURLToPath(new URL('./packages/react/src/index.tsx', import.meta.url)),
     },
   },

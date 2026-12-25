@@ -16,7 +16,7 @@ const until = async (probe, what) => { for (let attempt = 0; attempt < 100; atte
 
 const profile = mkdtempSync(join(tmpdir(), 'mm-browser-check-'));
 const server = spawn('npx', ['vite', '--port', String(PORT), '--strictPort', 'apps/demo'], { stdio: 'ignore' });
-const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${DEBUG_PORT}`, `--user-data-dir=${profile}`, '--no-first-run', '--window-size=1440,900', 'about:blank'], { stdio: 'ignore' });
+const chrome = spawn(CHROME, ['--headless=new', `--remote-debugging-port=${DEBUG_PORT}`, `--user-data-dir=${profile}`, '--no-first-run', '--window-size=1440,900', ...(process.platform === 'darwin' ? ['--use-angle=metal'] : ['--enable-unsafe-swiftshader']), 'about:blank'], { stdio: 'ignore' });
 const stop = () => { server.kill(); chrome.kill(); try { rmSync(profile, { recursive: true, force: true }); } catch { /* still in use */ } };
 
 try {
@@ -251,6 +251,48 @@ try {
     document.querySelector('.mm-timeline li:nth-child(7) button').click(); await new Promise(resolve => setTimeout(resolve, 1200));
     return [...document.querySelectorAll('.viewer__canvas [data-actor^="rad51#"][role=button]')].map(actor => actor.getAttribute('tabindex'));`);
   expectThat('tab stops', filament.length === 6 && filament.every(index => index === '0'), `RAD51 copies on different nucleotides: ${filament.join(',')}`);
+  // The 3D view: a real WebGL figure in place of the SVG, following the same player, and gone when 2D comes back.
+  for (const [name, viewport] of Object.entries(VIEWPORTS)) {
+    await open('homologous-recombination', viewport);
+    const deep = await evaluate(`
+      const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+      const until = async probe => { for (let i = 0; i < 100 && !probe(); i++) await wait(100); return !!probe(); };
+      const button = text => [...document.querySelectorAll('.view-switch button')].find(item => item.textContent === text);
+      const labels = () => [...document.querySelectorAll('.mm-three__tag--pill')].map(item => item.textContent).sort().join(',');
+      const out = {};
+      button('3D').click();
+      out.opened = await until(() => document.querySelector('.viewer__three canvas'));
+      if (!out.opened) return { ...out, status: document.querySelector('.view-switch [role=status]').textContent };
+      await wait(600);
+      const box = document.querySelector('.viewer__three canvas').getBoundingClientRect();
+      out.size = [Math.round(box.width), Math.round(box.height)];
+      out.svgGone = !document.querySelector('.viewer__canvas');
+      out.overflow = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+      const first = labels();
+      for (let i = 0; i < 4; i++) { document.querySelector('[aria-label="Next step"]').click(); await wait(200); }
+      await wait(1200);
+      out.followed = labels() !== first && document.querySelector('.viewer__caption > p').textContent.startsWith('Step 5/');
+      document.querySelector('[aria-label="Dark theme"]').click(); await wait(400);
+      out.dark = !!document.querySelector('.mm-three--dark');
+      document.querySelector('[aria-label="Light theme"]').click(); await wait(400);
+      out.light = !document.querySelector('.mm-three--dark');
+      return out;`);
+    const where = `${name} 3D`;
+    expectThat(where, deep.opened, `the figure did not open (${deep.status})`);
+    if (!deep.opened) continue;
+    expectThat(where, deep.size[0] > 300 && deep.size[1] > 250, `the figure is ${deep.size.join('×')}`);
+    expectThat(where, deep.svgGone, 'the SVG stage stayed');
+    expectThat(where, deep.overflow <= 0, `the page is ${deep.overflow} px too wide`);
+    expectThat(where, deep.followed, 'the figure did not follow the steps');
+    expectThat(where, deep.dark && deep.light, 'the figure did not follow the theme');
+    await send('Page.reload'); await sleep(2500);
+    const back = await evaluate(`
+      const kept = !!document.querySelector('.viewer__three canvas');
+      document.querySelector('.view-switch button').click(); await new Promise(resolve => setTimeout(resolve, 300));
+      return { kept, restored: !!document.querySelector('.viewer__canvas svg') && !document.querySelector('.mm-three') };`);
+    expectThat(where, back.kept, 'the choice was lost on reload');
+    expectThat(where, back.restored, '2D did not come back');
+  }
   failures.push(...polish);
   socket.close();
   console.log(`ghost → present: ${checked} transitions sampled in mid-flight; strands: ${strandsChecked} changing paths sampled in mid-flight; viewer: ${polishChecked} checks at 1440×900 and 390×844; ${failures.length} failed`);

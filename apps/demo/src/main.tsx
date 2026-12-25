@@ -11,6 +11,7 @@ import { Logo } from './Logo';
 import { MovieButton } from './movie/MovieButton';
 import { ShareButton } from './ShareButton';
 import { openShare, type SharedMechanism } from './share';
+import { ThreeFigure, useStageView, ViewSwitch } from './ThreeFigure';
 import './styles.css';
 
 const REPOSITORY = 'https://github.com/alvaroestebanperez/molecular-motion';
@@ -192,7 +193,9 @@ function MechanismPage({ example }: { example: Example }) {
   const [stepsOpen, setStepsOpen] = useState(true);
   const stageRef = useRef<HTMLElement>(null);
   const fullscreen = useFullscreen(stageRef);
+  const view = useStageView();
   const { snapshot } = player;
+  const navigate = (direction: -1 | 1) => { player.setPlaying(false); direction === 1 ? player.next() : player.previous(); };
   // The exported figure uses the bands the viewer shows: lanes reserved across the whole mechanism.
   const reservation = useMemo(() => mechanismReservation(player.mechanism), [player.mechanism]);
 
@@ -215,13 +218,23 @@ function MechanismPage({ example }: { example: Example }) {
         <p>Step {player.stepIndex + 1}/{player.length}</p>
         <h2>{snapshot.step.title}</h2>
         {snapshot.step.summary && <span>{snapshot.step.summary}</span>}
-        <div className="viewer__export" role="group" aria-label="Share or download">
-          <ShareButton definition={example.definition} source={example.source} stepIndex={player.stepIndex} examples={EXAMPLES} />
-          <ExportButtons snapshot={snapshot} proteinVisuals={example.proteinVisuals} reservation={reservation} />
-          <MovieButton definition={example.definition} download={download} />
+        <div className="viewer__tools">
+          <ViewSwitch view={view} onChange={() => setSelectedActor(null)} />
+          <div className="viewer__export" role="group" aria-label="Share or download">
+            <ShareButton definition={example.definition} source={example.source} stepIndex={player.stepIndex} examples={EXAMPLES} />
+            <ExportButtons snapshot={snapshot} proteinVisuals={example.proteinVisuals} reservation={reservation} />
+            <MovieButton definition={example.definition} download={download} />
+          </div>
         </div>
       </header>
-      <MechanismStage
+      {view.three ? <ThreeFigure
+        three={view.three}
+        snapshot={snapshot}
+        proteinVisuals={example.proteinVisuals}
+        reservation={reservation}
+        onNavigate={navigate}
+        onError={view.fail}
+      /> : <MechanismStage
         className="viewer__canvas"
         mechanism={player.mechanism}
         stepIndex={player.stepIndex}
@@ -229,8 +242,8 @@ function MechanismPage({ example }: { example: Example }) {
         proteinVisuals={example.proteinVisuals}
         selectedActor={selectedActor}
         onSelectActor={setSelectedActor}
-        onNavigate={direction => { player.setPlaying(false); direction === 1 ? player.next() : player.previous(); }}
-      />
+        onNavigate={navigate}
+      />}
       <div className="viewer__controls"><PlaybackControls player={player} fullscreen={fullscreen} /></div>
     </section>
 
