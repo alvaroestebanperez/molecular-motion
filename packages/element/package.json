@@ -1,6 +1,6 @@
 {
   "name": "@molecular-motion/element",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Web Component of Molecular Motion: a <molecular-motion> tag that plays an animated SVG figure of a molecular biology mechanism, written in YAML, in any wiki, static site or HTML page.",
   "keywords": [
     "biology",
@@ -60,8 +60,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@molecular-motion/core": "^0.3.1",
-    "@molecular-motion/svg": "^0.3.1"
+    "@molecular-motion/core": "^0.4.0",
+    "@molecular-motion/svg": "^0.4.0"
   },
   "license": "MIT",
   "engines": {

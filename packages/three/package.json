@@ -1,6 +1,6 @@
 {
   "name": "@molecular-motion/three",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "description": "Interactive three.js figures of molecular biology mechanisms: draws a Molecular Motion scene with protein surfaces, a real double helix and labels.",
   "keywords": [
     "biology",
@@ -47,7 +47,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@molecular-motion/svg": "^0.3.1"
+    "@molecular-motion/svg": "^0.4.0"
   },
   "peerDependencies": {
     "three": ">=0.162.0"

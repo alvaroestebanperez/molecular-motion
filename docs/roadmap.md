@@ -4,7 +4,6 @@ The [README](../README.md#roadmap) lists the next goals. This page keeps the det
 
 ## Open
 
-- Publish `@molecular-motion/element` and `@molecular-motion/three` on npm
 - Pairing loops across a junction
 - A colour per molecule of origin and a layout of the products of a reconnection; routing of links that crowd; flaps and other joins without a reciprocal
 - Camera actions and scene-anchored annotations
@@ -38,4 +37,4 @@ The [README](../README.md#roadmap) lists the next goals. This page keeps the det
 - Framework-agnostic Web Component: the `<molecular-motion>` tag, for wikis and static sites
 - Export to standalone SVG and PNG
 - Export animated GIF and video from the viewer and playground
-- Published npm packages: [`@molecular-motion/core`](https://www.npmjs.com/package/@molecular-motion/core), [`@molecular-motion/svg`](https://www.npmjs.com/package/@molecular-motion/svg) and [`@molecular-motion/react`](https://www.npmjs.com/package/@molecular-motion/react)
+- Published npm packages: [`@molecular-motion/core`](https://www.npmjs.com/package/@molecular-motion/core), [`@molecular-motion/svg`](https://www.npmjs.com/package/@molecular-motion/svg), [`@molecular-motion/react`](https://www.npmjs.com/package/@molecular-motion/react), [`@molecular-motion/element`](https://www.npmjs.com/package/@molecular-motion/element) and [`@molecular-motion/three`](https://www.npmjs.com/package/@molecular-motion/three)
