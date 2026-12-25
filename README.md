@@ -80,7 +80,7 @@ One script adds a `<molecular-motion>` tag to a wiki, a static site or plain HTM
 <molecular-motion src="/mechanism.yaml" step="recognition"></molecular-motion>
 ```
 
-The YAML can also go inside the tag. The [embedding guide](docs/wiki/Embed-Web-Component.md) covers Astro, Docusaurus, Hugo, MkDocs and MediaWiki, and how to use it now: the package is not on npm yet, so the address above works after the next release.
+The YAML can also go inside the tag. The [embedding guide](docs/wiki/Embed-Web-Component.md) covers Astro, Docusaurus, Hugo, MkDocs and MediaWiki.
 
 ### React player
 
@@ -179,8 +179,8 @@ framework-neutral scene          @molecular-motion/svg ──► SVG string
 | [`@molecular-motion/core`](packages/core/README.md) | Schema, validation, compiler and snapshots | [Published](https://www.npmjs.com/package/@molecular-motion/core) |
 | [`@molecular-motion/svg`](packages/svg/README.md) | Layout, scene graph and accessible SVG | [Published](https://www.npmjs.com/package/@molecular-motion/svg) |
 | [`@molecular-motion/react`](packages/react/README.md) | Interactive player and its building blocks | [Published](https://www.npmjs.com/package/@molecular-motion/react) |
-| [`@molecular-motion/element`](packages/element/README.md) | The player as a Web Component, for any page | Not yet. [Build it from the repository](docs/wiki/Embed-Web-Component.md) |
-| [`@molecular-motion/three`](packages/three/README.md) | Optional 3D renderer. Needs WebGL 2 | Not yet. Try it in the [viewer](https://molecular-motion.alvaroesteban.dev/app/#/mechanisms/parp1-ssb-repair) |
+| [`@molecular-motion/element`](packages/element/README.md) | The player as a Web Component, for any page | [Published](https://www.npmjs.com/package/@molecular-motion/element) |
+| [`@molecular-motion/three`](packages/three/README.md) | Optional 3D renderer. Needs WebGL 2 | [Published](https://www.npmjs.com/package/@molecular-motion/three) |
 
 ## Documentation
 
@@ -192,7 +192,6 @@ framework-neutral scene          @molecular-motion/svg ──► SVG string
 
 ## Roadmap
 
-- [ ] Publish `@molecular-motion/element` and `@molecular-motion/three` on npm
 - [ ] Autocomplete and validation for the YAML in code editors, and a visual editor
 - [ ] Camera actions and annotations anchored to the scene
 - [ ] Plugin APIs for themes, renderers and actions

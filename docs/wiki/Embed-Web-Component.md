@@ -2,7 +2,7 @@
 
 `<molecular-motion>` plays a mechanism inside your own page. It needs no React, no build step and no iframe, and it takes the light or dark theme of the page. If you cannot add a script to your site, use an [iframe](Export-and-Share.md#put-an-interactive-player-on-a-website) instead.
 
-> The package is not on npm yet, so the CDN address below will only work after the next release. Until then, clone the repository, run `npm ci` and `npm run build`, and copy `packages/element/dist/molecular-motion.js` to your site. Use its path where the examples have the CDN address.
+The examples load the newest version from a CDN. For a page that has to last, pin one: `@molecular-motion/element@0.4.0/dist/molecular-motion.js`. You can also download that file and serve it from your own site.
 
 ## In an HTML page
 
