@@ -387,6 +387,22 @@ export const singleStranded = (acid: Pick<SceneNucleicAcid, 'missing'>, strand: 
   (acid.missing ?? []).filter(range => strandIndex(range.strand) !== strand);
 
 /**
+ * How far `strand` has left the double helix at `x`, from 0 (helical) to 1 (relaxed), and whether an
+ * unwound region or the loss of its partner is what relaxes it. `helixY` eases the strand's height by it;
+ * a renderer with depth eases the third coordinate by the same amount.
+ */
+export function strandRelaxation(acid: Pick<SceneNucleicAcid, 'y' | 'sites' | 'missing' | 'open' | 'nascent' | 'away' | 'excised' | 'phaseX'>, strand: 0 | 1, x: number, width: number): { weight: number; open: boolean } {
+  if (!acid.missing && !acid.open) return { weight: 0, open: false };
+  const single = relaxation(x, singleStranded(acid, strand));
+  // Where this strand has a free end at the edge of an unwound region it keeps its unwound level up to
+  // the end, so it is seen apart from the strand that lies past it instead of running into it.
+  const ends = freeStrandEnds(acid, width).filter(([index]) => index === strand).map(([, at]) => at);
+  const abrupt = (edge: number) => ends.some(at => Math.abs(at - edge) < .5);
+  const open = relaxation(x, ends.length ? (acid.open ?? []).map(range => ({ ...range, abrupt: [abrupt(range.x0), abrupt(range.x1)] as const })) : acid.open ?? []);
+  return { weight: Math.max(single, open), open: open >= single };
+}
+
+/**
  * Centre line of one strand at `x` (strand 0 crests at the first site). Renderer convention
  * (RFC 0004 §7): a single-stranded stretch relaxes into a shallow wave on its own side of the axis,
  * and in an unwound bubble both strands bow apart; an intact molecule is the plain double helix.
@@ -395,18 +411,11 @@ export function helixY(acid: Pick<SceneNucleicAcid, 'y' | 'sites' | 'missing' | 
   const phaseX = helixPhase(acid, width);
   const side = strand === 0 ? -1 : 1;
   const helical = acid.y + side * HELIX.amplitude * Math.cos(2 * Math.PI / HELIX.wavelength * (x - phaseX));
-  if (!acid.missing && !acid.open) return helical;
-  const single = relaxation(x, singleStranded(acid, strand));
-  // Where this strand has a free end at the edge of an unwound region it keeps its unwound level up to
-  // the end, so it is seen apart from the strand that lies past it instead of running into it.
-  const ends = freeStrandEnds(acid, width).filter(([index]) => index === strand).map(([, at]) => at);
-  const abrupt = (edge: number) => ends.some(at => Math.abs(at - edge) < .5);
-  const open = relaxation(x, ends.length ? (acid.open ?? []).map(range => ({ ...range, abrupt: [abrupt(range.x0), abrupt(range.x1)] as const })) : acid.open ?? []);
-  if (!single && !open) return helical;
-  const relaxed = open >= single
+  const { weight, open } = strandRelaxation(acid, strand, x, width);
+  if (!weight) return helical;
+  const relaxed = open
     ? acid.y + side * (HELIX.amplitude + 10)
     : acid.y + side * (HELIX.amplitude * .55 + 5 * Math.sin(2 * Math.PI * (x - phaseX) / 64));
-  const weight = Math.max(single, open);
   return helical + (relaxed - helical) * weight;
 }
 

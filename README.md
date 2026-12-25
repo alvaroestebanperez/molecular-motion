@@ -25,7 +25,7 @@ Molecular Motion is an open-source TypeScript library for interactive molecular 
 2. In the YAML, change `length: 12` under `type: parylate` to `length: 5`. Watch the pink chain get shorter.
 3. Choose **Share** → **Copy link**. Open it in another tab to see your version at the same step.
 
-The [viewer](https://molecular-motion.alvaroesteban.dev/app/) includes step explanations, references and downloads. The figures are explanatory models. The schema is experimental and may change before 1.0.
+The [viewer](https://molecular-motion.alvaroesteban.dev/app/) includes step explanations, references, downloads and a 3D view. The figures are explanatory models. The schema is experimental and may change before 1.0.
 
 ### Share a mechanism
 
@@ -334,7 +334,9 @@ framework-neutral scene graph     @molecular-motion/svg
     │
     ├──► SVG string
     │
-    └──► React player             @molecular-motion/react
+    ├──► React player             @molecular-motion/react
+    │
+    └──► three.js figure          @molecular-motion/three
 ```
 
 | Package | Responsibility | Browser required? |
@@ -342,6 +344,7 @@ framework-neutral scene graph     @molecular-motion/svg
 | `@molecular-motion/core` | Schema, YAML/JSON parsing, validation, compilation, timeline snapshots | No |
 | `@molecular-motion/svg` | Automatic layout, scene graph, accessible SVG output | No |
 | `@molecular-motion/react` | Player state, controls, selection, autoplay, React lifecycle | Yes |
+| [`@molecular-motion/three`](packages/three/README.md) | Optional three.js renderer of the same scenes. Not on npm yet | Yes, with WebGL 2 |
 | `@molecular-motion/demo` | Editable playground and integration example | Yes |
 
 During compilation, actions are applied once in step order and an immutable snapshot is stored at each step boundary. Seeking retrieves the precomputed snapshot in O(1), and the renderer derives the scene from that state. This makes navigation deterministic and keeps scientific state independent from transient animation state.
@@ -383,6 +386,7 @@ npm run dev
 - [x] Per-step references, key events, and summaries
 - [x] Review-figure SVG language: helix with depth, molecular surfaces, lesion states, PAR chains, callouts
 - [x] Dashboard viewer: timeline, animated stage, step details, thumbnails, light/dark themes
+- [x] Optional three.js renderer, and a 2D/3D switch in the viewer
 - [x] Share editable mechanisms at a specific step by URL
 - [x] Embed interactive figures in HTML with an iframe
 - [ ] Camera actions and scene-anchored annotations

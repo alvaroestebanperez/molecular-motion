@@ -1,5 +1,13 @@
 export { buildSvgScene, chainReach, defaultColor, HELIX, PAIRING, pairingGeometry } from './scene';
 export type { PairingGeometry, SceneActor, SceneCompartmentConflict, SceneFootprint, SceneConnection, SceneLesion, SceneNucleicAcid, SceneOptions, ScenePairing, ScenePairingSegment, SceneSite, SceneStrandSpan, SvgScene } from './scene';
+// What a renderer other than SVG needs to draw a scene: the same geometry, before it becomes markup.
+export {
+  actorChainGeometry, actorParticles, actorRepeatedMarker, areaLabels, calloutText, freeStrandEnds, helixPhase, helixY, JOIN, joinGeometry,
+  MOLECULE_ACTOR_SCALE, moleculeTopology, strandIndex, strandMissingAt, strandRelaxation,
+} from './scene';
+export type { JoinGeometry, SceneAreaLabel, SceneJoin, SceneMembrane, SceneRegion, SceneTag } from './scene';
+export { coordinateMapOf } from './coordinate-map';
+export type { CoordinateMap } from './coordinate-map';
 export { describeScene, LESION_LABELS, membraneSceneCss, mix, molecularMotionCss, nucleicLayerMarkup, renderSvg, THEME_TOKENS } from './render';
 export { geometryFrame, interpolateGeometry } from './frame';
 export { layoutReservation, mechanismReservation } from './layout-reservation';
@@ -39,6 +47,7 @@ export {
   renderProteinSurface,
   renderSmallMoleculePrimitive,
   smallMoleculeAtoms,
+  smallMoleculeGeometry,
   renderTransmembranePrimitive,
   renderUnitChainPrimitive,
   shapesOverlap,
@@ -81,6 +90,7 @@ export type {
   MoleculeRingSystem,
   MoleculeSubstituent,
   MoleculeUnit,
+  SmallMoleculeGeometry,
   SmallMoleculeOptions,
   SmallMoleculeTopology,
   TransmembraneDomain,
