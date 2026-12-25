@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { compileMechanism } from '@molecular-motion/core';
 import { parseMechanism } from '@molecular-motion/core/yaml';
 // The player's own ghost selection, so the baseline covers the path the viewer actually renders.
-import { firstAppearances, upcomingActors } from '../../react/src/player';
+import { firstAppearances, upcomingActors } from '../src/dom/playback';
 import { buildSvgScene, renderSvg } from '../src';
 
 /**

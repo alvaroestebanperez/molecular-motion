@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { compileMechanism } from '@molecular-motion/core';
 import { parseMechanism } from '@molecular-motion/core/yaml';
 import { buildSvgScene, geometryFrame, interpolateGeometry, renderSvg, type GeometryFrame } from '@molecular-motion/svg';
-import { animateGeometry, applyGeometryFrame, cubicBezier, motionTiming, NUCLEIC_LAYERS } from '../src/animate';
-import { patchSvg } from '../src/patch';
+import { animateGeometry, applyGeometryFrame, cubicBezier, motionTiming, NUCLEIC_LAYERS } from '../../src/dom/animate';
+import { patchSvg } from '../../src/dom/patch';
 
 const hr = compileMechanism(parseMechanism(readFileSync('examples/homologous-recombination.yaml', 'utf8')));
 const scene = (id: string) => buildSvgScene(hr.at(id));

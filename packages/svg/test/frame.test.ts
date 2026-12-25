@@ -177,7 +177,7 @@ describe('no knowledge of actions', () => {
   });
 
   it('keeps actions, timelines and steps out of the animation modules', () => {
-    for (const file of ['packages/svg/src/frame.ts', 'packages/react/src/animate.ts']) {
+    for (const file of ['packages/svg/src/frame.ts', 'packages/svg/src/dom/animate.ts']) {
       const source = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
       expect(source, file).not.toMatch(/timeline|TimedAction|ActionSpec|ActionNode|registry|primitive|presentation|MechanismSnapshot|\bstep\b/i);
     }

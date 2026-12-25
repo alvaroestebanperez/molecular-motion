@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { compileMechanism } from '@molecular-motion/core';
 import { parseMechanism } from '@molecular-motion/core/yaml';
 import { buildSvgScene, renderSvg } from '@molecular-motion/svg';
-import { patchSvg } from '../src/patch';
-import { firstAppearances, upcomingActors } from '../src/player';
+import { patchSvg } from '../../src/dom/patch';
+import { firstAppearances, upcomingActors } from '../../src/dom/playback';
 
 /**
  * The invariant of `patchSvg`: once a transition A → B has finished, the DOM is the one a clean render

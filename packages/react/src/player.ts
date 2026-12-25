@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { compileMechanism, type CompiledMechanism, type MechanismDefinition, type MechanismSnapshot } from '@molecular-motion/core';
+import { firstAppearances, STEP_DURATION, stepIndexOf, stepTime, upcomingActors } from '@molecular-motion/svg/dom';
 
 export interface MechanismPlayerOptions {
   initialStep?: number | string;
@@ -30,30 +31,12 @@ export interface MechanismPlayer {
   setLoop(loop: boolean): void;
 }
 
-/** First step index at which each actor is present and visible. */
-export function firstAppearances(mechanism: CompiledMechanism): Map<string, number> {
-  const first = new Map<string, number>();
-  for (let index = 0; index < mechanism.length; index++) {
-    for (const actor of Object.values(mechanism.at(index).actors)) {
-      if (actor.present && actor.visible && !first.has(actor.id)) first.set(actor.id, index);
-    }
-  }
-  return first;
-}
-
-export function upcomingActors(appearances: Map<string, number>, stepIndex: number, limit = 3): string[] {
-  return [...appearances].filter(([, step]) => step > stepIndex).sort((a, b) => a[1] - b[1]).slice(0, limit).map(([id]) => id);
-}
-
 /** Playback state for a mechanism, independent of any markup. */
 export function useMechanismPlayer(definition: MechanismDefinition, options: MechanismPlayerOptions = {}): MechanismPlayer {
-  const { initialStep = 0, autoplay = false, stepDuration = 2600, onStepChange } = options;
+  const { initialStep = 0, autoplay = false, stepDuration = STEP_DURATION, onStepChange } = options;
   const mechanism = useMemo(() => compileMechanism(definition), [definition]);
   const appearances = useMemo(() => firstAppearances(mechanism), [mechanism]);
-  const resolve = useCallback((step: number | string) => {
-    const index = typeof step === 'string' ? mechanism.definition.steps.findIndex(item => item.id === step) : step;
-    return Math.max(0, Math.min(mechanism.length - 1, index < 0 ? 0 : index));
-  }, [mechanism]);
+  const resolve = useCallback((step: number | string) => stepIndexOf(mechanism, step), [mechanism]);
 
   const [stepIndex, setStepIndex] = useState(() => resolve(initialStep));
   const [playing, setPlaying] = useState(autoplay);
@@ -81,13 +64,11 @@ export function useMechanismPlayer(definition: MechanismDefinition, options: Mec
   }, [snapshot, onStepChange]);
   useEffect(() => {
     if (!playing) return;
-    const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    const base = snapshot.step.duration ?? Math.max(stepDuration, snapshot.duration + 1200);
     const timer = window.setTimeout(() => {
       if (safeIndex < mechanism.length - 1) setStepIndex(safeIndex + 1);
       else if (loop) setStepIndex(0);
       else setPlaying(false);
-    }, reduced ? Math.max(4000, base) : base);
+    }, stepTime(snapshot, stepDuration));
     return () => window.clearTimeout(timer);
   }, [playing, loop, safeIndex, snapshot, stepDuration, mechanism.length]);
 

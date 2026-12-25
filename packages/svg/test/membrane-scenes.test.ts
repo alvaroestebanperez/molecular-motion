@@ -4,7 +4,7 @@ import { compileMechanism } from '@molecular-motion/core';
 import { parseMechanism } from '@molecular-motion/core/yaml';
 import { buildSvgScene, exportSvg, membraneSceneCss, MODIFICATION_VISUAL_PROFILES, renderSvg, type SvgScene } from '../src';
 import { actorContactShape, actorParticles, siteAnchor, spanningGeometry } from '../src/scene';
-import { firstAppearances, upcomingActors } from '../../react/src/player';
+import { firstAppearances, upcomingActors } from '../src/dom/playback';
 
 const load = (name: string) => compileMechanism(parseMechanism(readFileSync(new URL(`../../../examples/${name}.yaml`, import.meta.url), 'utf8')));
 const egfr = load('egfr-dimerization');
