@@ -65,7 +65,7 @@ function document(page: Page, assets: SiteAssets): string {
 <meta property="og:image" content="${url('/og.png')}">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Molecular Motion: a protein bound to a DNA double helix, drawn as an SVG figure.">
+<meta property="og:image:alt" content="Molecular Motion: ten lines of YAML beside the figure they draw, in which PARP1 sits on a DNA break and a PAR chain reaches XRCC1.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="${ICON}">
 <script>${BOOT}</script>

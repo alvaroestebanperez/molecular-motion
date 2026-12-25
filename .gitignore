@@ -3,6 +3,10 @@ dist
 .DS_Store
 *.tsbuildinfo
 coverage
+
+# Output of the preview and check scripts in scripts/
+artifacts/
+
 .vite
 .env
 .env.*
