@@ -68,7 +68,19 @@ The compiler checks the order of events as well as the syntax. It rejects sequen
 
 ## Install
 
-The packages are ES modules for Node.js 20+ and modern browsers. The player needs React 18+.
+The packages are ES modules for Node.js 20+ and modern browsers. The React player needs React 18+.
+
+### Any HTML page
+
+One script adds a `<molecular-motion>` tag to a wiki, a static site or plain HTML. It needs no framework and no iframe:
+
+```html
+<script type="module" src="https://cdn.jsdelivr.net/npm/@molecular-motion/element/dist/molecular-motion.js"></script>
+
+<molecular-motion src="/mechanism.yaml" step="recognition"></molecular-motion>
+```
+
+The YAML can also go inside the tag. The [embedding guide](docs/wiki/Embed-Web-Component.md) covers Astro, Docusaurus, Hugo, MkDocs and MediaWiki, and how to use it now: the package is not on npm yet, so the address above works after the next release.
 
 ### React player
 
@@ -157,7 +169,8 @@ immutable snapshot per step      @molecular-motion/core
     │  automatic layout
     ▼
 framework-neutral scene          @molecular-motion/svg ──► SVG string
-    ├──► animated player         @molecular-motion/react
+    ├──► React player            @molecular-motion/react
+    ├──► <molecular-motion> tag  @molecular-motion/element
     └──► three.js figure         @molecular-motion/three
 ```
 
@@ -166,20 +179,20 @@ framework-neutral scene          @molecular-motion/svg ──► SVG string
 | [`@molecular-motion/core`](packages/core/README.md) | Schema, validation, compiler and snapshots | [Published](https://www.npmjs.com/package/@molecular-motion/core) |
 | [`@molecular-motion/svg`](packages/svg/README.md) | Layout, scene graph and accessible SVG | [Published](https://www.npmjs.com/package/@molecular-motion/svg) |
 | [`@molecular-motion/react`](packages/react/README.md) | Interactive player and its building blocks | [Published](https://www.npmjs.com/package/@molecular-motion/react) |
+| [`@molecular-motion/element`](packages/element/README.md) | The player as a Web Component, for any page | Not yet. [Build it from the repository](docs/wiki/Embed-Web-Component.md) |
 | [`@molecular-motion/three`](packages/three/README.md) | Optional 3D renderer. Needs WebGL 2 | Not yet. Try it in the [viewer](https://molecular-motion.alvaroesteban.dev/app/#/mechanisms/parp1-ssb-repair) |
 
 ## Documentation
 
 - **Start here:** [your first animation in five minutes](docs/wiki/Getting-Started.md), then [write a mechanism from scratch](docs/wiki/YAML-Guide.md).
-- **Build:** [developer guide](docs/wiki/Developer-Guide.md), [language](docs/language.md) and [action reference](docs/actions.md).
+- **Build:** [developer guide](docs/wiki/Developer-Guide.md), [embedding guide](docs/wiki/Embed-Web-Component.md), [language](docs/language.md) and [action reference](docs/actions.md).
 - **Teach:** [three classroom exercises](docs/wiki/Biological-Tutorials.md) and the [visual language](docs/wiki/Visual-Language.md).
 - **Go deeper:** [RFCs](docs/rfcs/), [ADRs](docs/adr/), [protein appearances](docs/protein-appearances.md), [modification profiles](docs/modification-visual-profiles.md) and [membranes](docs/membrane-scenes.md).
 - **Get unstuck:** [FAQ](docs/wiki/FAQ.md) or the [wiki](https://github.com/alvaroestebanperez/molecular-motion/wiki).
 
 ## Roadmap
 
-- [ ] Publish `@molecular-motion/three` on npm
-- [ ] A framework-agnostic Web Component
+- [ ] Publish `@molecular-motion/element` and `@molecular-motion/three` on npm
 - [ ] Autocomplete and validation for the YAML in code editors, and a visual editor
 - [ ] Camera actions and annotations anchored to the scene
 - [ ] Plugin APIs for themes, renderers and actions

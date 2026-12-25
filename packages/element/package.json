@@ -1,0 +1,73 @@
+{
+  "name": "@molecular-motion/element",
+  "version": "0.3.1",
+  "description": "Web Component of Molecular Motion: a <molecular-motion> tag that plays an animated SVG figure of a molecular biology mechanism, written in YAML, in any wiki, static site or HTML page.",
+  "keywords": [
+    "biology",
+    "visualization",
+    "molecular-biology",
+    "molecular-visualization",
+    "biological-visualization",
+    "scientific-visualization",
+    "interactive-visualization",
+    "cell-biology",
+    "bioinformatics",
+    "svg",
+    "dna",
+    "rna",
+    "protein",
+    "typescript",
+    "animation",
+    "web-component",
+    "custom-element"
+  ],
+  "homepage": "https://molecular-motion.alvaroesteban.dev/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/alvaroestebanperez/molecular-motion.git",
+    "directory": "packages/element"
+  },
+  "bugs": "https://github.com/alvaroestebanperez/molecular-motion/issues",
+  "author": "Álvaro Esteban",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "unpkg": "./dist/molecular-motion.js",
+  "jsdelivr": "./dist/molecular-motion.js",
+  "sideEffects": [
+    "./dist/define.js",
+    "./dist/molecular-motion.js"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./define": {
+      "types": "./dist/define.d.ts",
+      "import": "./dist/define.js"
+    },
+    "./standalone": {
+      "types": "./dist/define.d.ts",
+      "import": "./dist/molecular-motion.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsup src/index.ts src/define.ts --format esm --dts --clean --no-config && tsup",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@molecular-motion/core": "^0.3.1",
+    "@molecular-motion/svg": "^0.3.1"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

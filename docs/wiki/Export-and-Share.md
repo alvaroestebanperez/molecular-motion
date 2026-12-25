@@ -47,6 +47,8 @@ Custom links need browser support for gzip streams. They allow up to 64 KiB befo
 
 ## Put an interactive player on a website
 
+This section uses an iframe, which works in any page that accepts one. If you can add a script to your site, the [`<molecular-motion>` tag](Embed-Web-Component.md) plays your own YAML files without one.
+
 Choose **Share → Embed**, set **Start at**, then choose **Preview** and **Copy code**. Paste the result in an HTML block. Here is a working example.
 
 ```html

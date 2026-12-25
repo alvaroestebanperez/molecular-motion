@@ -4,12 +4,11 @@ The [README](../README.md#roadmap) lists the next goals. This page keeps the det
 
 ## Open
 
-- Publish `@molecular-motion/three` on npm
+- Publish `@molecular-motion/element` and `@molecular-motion/three` on npm
 - Pairing loops across a junction
 - A colour per molecule of origin and a layout of the products of a reconnection; routing of links that crowd; flaps and other joins without a reciprocal
 - Camera actions and scene-anchored annotations
 - Themes and renderer/action plugin APIs
-- Framework-agnostic Web Component
 - Visual editor and schema-aware YAML language service
 - Stable `1.0` schema
 
@@ -36,6 +35,7 @@ The [README](../README.md#roadmap) lists the next goals. This page keeps the det
 - Optional three.js renderer, and a 2D/3D switch in the viewer
 - Share editable mechanisms at a specific step by URL
 - Embed interactive figures in HTML with an iframe
+- Framework-agnostic Web Component: the `<molecular-motion>` tag, for wikis and static sites
 - Export to standalone SVG and PNG
 - Export animated GIF and video from the viewer and playground
 - Published npm packages: [`@molecular-motion/core`](https://www.npmjs.com/package/@molecular-motion/core), [`@molecular-motion/svg`](https://www.npmjs.com/package/@molecular-motion/svg) and [`@molecular-motion/react`](https://www.npmjs.com/package/@molecular-motion/react)

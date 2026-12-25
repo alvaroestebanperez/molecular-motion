@@ -10,6 +10,7 @@
 
 - [YAML guide](YAML-Guide.md)
 - [Export and share](Export-and-Share.md)
+- [Embed with one HTML tag](Embed-Web-Component.md)
 - [Developer guide](Developer-Guide.md)
 
 **Community**

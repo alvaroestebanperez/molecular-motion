@@ -1,6 +1,6 @@
 # Add a figure to a project
 
-Use an [iframe](Export-and-Share.md) if you only need a player. Use the packages below to react to selections, control playback or generate a static file at build time.
+Use an [iframe](Export-and-Share.md) or the [`<molecular-motion>` tag](Embed-Web-Component.md) if you only need a player. Use the packages below to react to selections, control playback or generate a static file at build time.
 
 Both examples use `binding.yaml` from the [YAML guide](YAML-Guide.md). Save the first complete code block to that file. The optional third step works too.
 
@@ -80,6 +80,23 @@ function MechanismPage({ definition }) {
 
 Consecutive steps morph instead of re-rendering: actors glide to new positions, upcoming actors wait out of focus and come into focus when they appear. Everything is themed through `--mm-*` CSS custom properties and follows `[data-theme=dark]` or the OS preference.
 
+### Without React
+
+`@molecular-motion/svg/dom` has what the React player and the `<molecular-motion>` tag share, for a player in another framework. `createFigure` keeps a live figure in an element and moves it from one scene to the next:
+
+```ts
+import { buildSvgScene, renderSvg } from '@molecular-motion/svg';
+import { createFigure } from '@molecular-motion/svg/dom';
+
+const figure = createFigure(container, 'fig1');
+const show = step => {
+  const scene = buildSvgScene(mechanism.at(step));
+  figure.draw(scene, renderSvg(scene, { idPrefix: 'fig1' }));
+};
+```
+
+The page also needs `molecularMotionCss` and `membraneSceneCss`, which carry the transitions.
+
 ## Visual vocabulary
 
 The same code-native SVG language is available independently of a complete mechanism:
@@ -150,5 +167,6 @@ For the seven steps of the gene-expression example this takes the inlined SVG fr
 - [Core API](../../packages/core/README.md) for parsing, validation and snapshots.
 - [SVG API](../../packages/svg/README.md) for layout, colours and export.
 - [React API](../../packages/react/README.md) for controls, actor selection and callbacks.
+- [Web Component](../../packages/element/README.md) for its attributes, colours and entries.
 - [three.js API](../../packages/three/README.md) for the optional 3D renderer.
 - [Document schema](../../packages/core/schema.json) for editor tooling.

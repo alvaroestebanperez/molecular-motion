@@ -14,6 +14,7 @@ Turn a sequence of molecular events into an interactive figure. Start with a wor
 | Draw my own figure | [YAML guide](YAML-Guide.md) | A two-step binding example you can adapt |
 | Understand the symbols | [Visual language](Visual-Language.md) | A figure legend for your audience |
 | Prepare a talk or article | [Export and share](Export-and-Share.md) | A still, animation, editable link or embedded player |
+| Add figures to a wiki or static site | [Embed with one HTML tag](Embed-Web-Component.md) | A player in your own page, from a YAML file |
 | Add a figure to a project | [Developer guide](Developer-Guide.md) | A React component or a standalone SVG |
 | Publish an example | [Community gallery](Community-Gallery.md) | A submission with public credit and references |
 

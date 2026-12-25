@@ -79,14 +79,14 @@ The publisher checks the previous contents before writing. If someone edits a ma
 
 ## Releasing
 
-The four packages share one version and are published together, by the `Release` workflow, when a version tag is pushed. Nobody publishes a release by hand.
+The five packages share one version and are published together, by the `Release` workflow, when a version tag is pushed. Nobody publishes a release by hand.
 
 Publishing is authenticated by [npm Trusted Publishing](https://docs.npmjs.com/trusted-publishers): npm trusts `.github/workflows/release.yml` of this repository, and the workflow proves who it is with a short-lived OIDC token. There is no npm token in the repository or in its secrets, and none should be added.
 
 ### A release
 
-1. Set the same version in `packages/core`, `packages/svg` and `packages/react`, update their internal dependency ranges and refresh `package-lock.json`. Move the entries of `CHANGELOG.md` under that version. Prepare the GitHub release notes in `docs/releases/v<version>.md`, distinguishing package changes from web app features.
-2. Run `npm run check`, then `npm run build && npm run check:pack`. The second packs the four packages, installs the tarballs into an empty project and renders from there.
+1. Set the same version in every directory of `packages/`, update their internal dependency ranges and refresh `package-lock.json`. Move the entries of `CHANGELOG.md` under that version. Prepare the GitHub release notes in `docs/releases/v<version>.md`, distinguishing package changes from web app features.
+2. Run `npm run check`, then `npm run build && npm run check:pack`. The second packs the five packages, installs the tarballs into an empty project and renders from there.
 3. Merge to `main`.
 4. Verify the merged commit on `main` and tag it with the version. Pushing this tag starts npm publication.
 
@@ -99,18 +99,18 @@ Publishing is authenticated by [npm Trusted Publishing](https://docs.npmjs.com/t
    git push origin "refs/tags/$tag"
    ```
 
-5. The workflow checks that the tag is the version of all four packages and a commit of `main`, runs both checks again, and publishes `core`, then `svg`, then `react`, then `three`. If any check fails, nothing is published. npm attaches provenance on its own.
-6. Wait for the Release workflow to succeed. Confirm the three versions on npm, then publish the GitHub release draft for that existing tag. Check the notes, download links and any attached media before announcing it.
+5. The workflow checks that the tag is the version of all five packages and a commit of `main`, runs both checks again, and publishes `core`, then `svg`, then `react`, then `element`, then `three`. If any check fails, nothing is published. npm attaches provenance on its own.
+6. Wait for the Release workflow to succeed. Confirm the five versions on npm, then publish the GitHub release draft for that existing tag. Check the notes, download links and any attached media before announcing it.
 
-A run that fails after publishing one or two of the packages can be started again: a version already on the registry is skipped.
+A run that fails after publishing some of the packages can be started again: a version already on the registry is skipped.
 
 ### One-time setup, before 0.1.0
 
 npm only lets a trusted publisher be configured on a package that already exists, so each name is created once by hand with an empty placeholder. Version `0.0.0` is that placeholder: it has no code and is not a release of Molecular Motion. The first release is `0.1.0`, published by the workflow.
 
-`@molecular-motion/three` came later and still needs both steps below, before the first release that includes it. Without them the workflow publishes the other packages and stops at this one; once they are done, run it again.
+`@molecular-motion/element` and `@molecular-motion/three` came later and still need the first two steps below, before the first release that includes them. Without them the workflow stops at the first of the two it cannot publish; once they are done, run it again.
 
-1. **Create the placeholders.** From a directory outside the repository, publish a `0.0.0` of `@molecular-motion/core`, `@molecular-motion/svg`, `@molecular-motion/react` and `@molecular-motion/three` that holds only a `package.json` and a README, with `npm login` and your own two-factor code. No token.
+1. **Create the placeholders.** From a directory outside the repository, publish a `0.0.0` of `@molecular-motion/core`, `@molecular-motion/svg`, `@molecular-motion/react`, `@molecular-motion/element` and `@molecular-motion/three` that holds only a `package.json` and a README, with `npm login` and your own two-factor code. No token.
 2. **Add the trusted publisher to each package.** On npmjs.com, in the settings of each package, under *Trusted Publisher*, choose GitHub Actions and enter:
 
    | Field | Value |
