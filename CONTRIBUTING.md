@@ -21,7 +21,7 @@ To contribute a working example, open a pull request adding **one file** at `exa
 ```
 
 - Match `mechanism.id` to the filename without `.yaml`. Use lowercase letters, digits and hyphens. The ID `share` is reserved.
-- Reuse a category where possible. Current categories include DNA repair, Cell signalling, Gene expression and Protein regulation.
+- Reuse a category where possible. Current categories include DNA repair, Cell signalling, Gene editing, Gene expression and Protein regulation.
 - Choose an existing step ID for the preview. Use letters, digits, underscores and hyphens in step IDs.
 - Give the mechanism a descriptive name. Include at least one source in the top-level `references` list with a `pmid`, `doi`, `reactome` or `url`. Note any simplifications in the description.
 

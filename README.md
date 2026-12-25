@@ -127,6 +127,7 @@ Every example can be played, edited, shared and embedded. Browse them all in the
 | Mechanism | What to watch | Source |
 | --- | --- | --- |
 | [DNA repair](https://molecular-motion.alvaroesteban.dev/examples/dna-repair/) | PARP1 finds a DNA break and calls in the repair proteins. | [YAML](examples/parp1-ssb-repair.yaml) |
+| [CRISPR-Cas9](https://molecular-motion.alvaroesteban.dev/examples/crispr-cas9/) | A guide RNA opens the DNA and Cas9 cuts both strands. | [YAML](examples/crispr-cas9.yaml) |
 | [Gene expression](https://molecular-motion.alvaroesteban.dev/examples/gene-expression/) | RNA grows, leaves its template and loses an intron. | [YAML](examples/gene-expression.yaml) |
 | [EGFR signalling](https://molecular-motion.alvaroesteban.dev/examples/membrane-receptor/) | Two receptors bind their ligands and form a dimer. | [YAML](examples/egfr-dimerization.yaml) |
 | [Homologous recombination](https://molecular-motion.alvaroesteban.dev/examples/protein-dna-interaction/) | Proteins coat DNA and a strand invades another duplex. | [YAML](examples/homologous-recombination.yaml) |

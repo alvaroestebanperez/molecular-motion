@@ -1,0 +1,169 @@
+# @author Álvaro Esteban Pérez
+# @category Gene editing
+# @poster cleavage
+schemaVersion: 7
+
+mechanism:
+  id: crispr-cas9
+  name: "CRISPR-Cas9: RNA-guided DNA cleavage"
+  description: >
+    Streptococcus pyogenes Cas9, loaded with a single guide RNA (sgRNA), finds a PAM, opens the DNA
+    beside it and checks the sequence by pairing it with the guide. Enough pairing activates the
+    enzyme, which cuts both strands three base pairs from the PAM. Schematic: the protospacer, PAM
+    and cut site keep their real lengths and spacing, but the sgRNA scaffold is shortened from about
+    80 to 22 nucleotides, and Cas9, which in reality encloses the R-loop, is drawn resting on it.
+  references: [jinek-2012, jiang-doudna-2017]
+
+compartments: [nucleus]
+
+actors:
+  - id: dna
+    type: dna
+    label: Target DNA
+    description: The top strand is the non-target strand, which carries the PAM. The guide pairs with the bottom one.
+    compartment: nucleus
+    nucleic: { length: 60 }
+    position: { x: 480, y: 225 }   # layout only: leaves room for Cas9 between the two molecules
+    sites:
+      - { id: protospacer, span: [10, 30], label: Protospacer (20 bp) }
+      - { id: pam, span: [30, 33], strand: top, label: PAM (5′-NGG-3′) }
+      - { id: target, span: [10, 33], label: Protospacer and PAM }
+      - { id: cut, at: 27, label: Cut site (3 bp from the PAM) }
+  - id: sgrna
+    type: rna
+    label: sgRNA
+    description: Single guide RNA. Its first 20 nucleotides choose the target; the scaffold holds Cas9.
+    compartment: nucleus
+    nucleic: { length: 42 }
+    position: { x: 480, y: 480 }
+    sites:
+      - { id: spacer, span: [0, 20], label: Spacer (guide sequence) }
+      - { id: scaffold, span: [20, 42], label: Scaffold }
+    initial: { visible: false }
+  - id: cas9
+    type: protein
+    label: Cas9
+    description: RNA-guided endonuclease with two nuclease domains, HNH and RuvC.
+    color: "#8b78d0"
+    compartment: nucleus
+    initial: { activity: inactive }
+
+# The spacer has the sequence of the top strand, so it may pair with the bottom one. This pairs nothing by itself.
+alignments:
+  - id: guide
+    a: { acid: sgrna, span: [0, 20] }
+    b: { acid: dna, span: [10, 30] }
+
+steps:
+  - id: intact
+    title: Intact target DNA
+    summary: A 20 bp protospacer next to a PAM
+    description: >
+      The target is a 20-base-pair sequence, the protospacer, followed on the non-target strand by a
+      short motif, the PAM. For S. pyogenes Cas9 the PAM is 5′-NGG-3′.
+    keyEvents:
+      - Both strands are intact and paired
+      - The PAM belongs to the DNA and is not part of the guide RNA
+    references: [jinek-2012]
+    actions: []
+
+  - id: loading
+    title: Cas9 loads the sgRNA
+    summary: The scaffold of the guide binds Cas9
+    description: >
+      Cas9 binds the scaffold of the sgRNA and changes shape, which readies it to search DNA. The
+      spacer, the 20 nucleotides at the 5′ end, stays available to read the target.
+    keyEvents:
+      - Cas9 and the sgRNA form a ribonucleoprotein complex
+      - The nuclease is still inactive
+    references: [jinek-2012, jiang-doudna-2017]
+    actions:
+      - { type: show, actor: sgrna }
+      - { type: bind, actor: cas9, target: sgrna.scaffold }
+
+  - id: recognition
+    title: PAM recognition
+    summary: The Cas9–sgRNA complex binds beside a PAM
+    description: >
+      The complex samples DNA for PAMs and ignores matching sequences that lack one. Binding the PAM
+      places Cas9 over the neighbouring protospacer, still double-stranded.
+    keyEvents:
+      - Cas9 recognizes the PAM on the non-target strand
+      - The complex rests on the protospacer and PAM, with the guide still unpaired
+    references: [sternberg-2014]
+    actions:
+      - { type: occupy, actor: cas9, target: dna.target, strand: both }
+      # Cas9 keeps the sgRNA. The same contact is rewritten as a footprint, which the figure marks on the scaffold.
+      - { type: unbind, actor: cas9, target: sgrna }
+      - { type: occupy, actor: cas9, target: sgrna.scaffold }
+
+  - id: r-loop
+    title: R-loop formation
+    summary: The DNA opens and the guide pairs with the target strand
+    description: >
+      The duplex opens next to the PAM and the spacer pairs with the target strand, from the PAM
+      towards the far end. The non-target strand is displaced. The three strands form an R-loop.
+    keyEvents:
+      - The two DNA strands separate along the protospacer
+      - The 20-nucleotide spacer forms an RNA–DNA hybrid with the target strand
+      - The non-target strand is left unpaired
+    references: [sternberg-2014, jiang-2016]
+    actions:
+      - { type: unwind, target: dna.protospacer, by: cas9 }
+      - { type: pair, target: sgrna.spacer, with: dna }
+
+  - id: activation
+    title: Cas9 activation
+    summary: Pairing along the guide switches the nuclease on
+    description: >
+      Pairing along the guide lets the HNH domain swing to the target strand, while the displaced
+      strand lies near the RuvC domain. Mismatches make this conformation less likely, a checkpoint
+      against cutting the wrong sequence.
+    keyEvents:
+      - HNH moves into its active position at the target strand
+      - RuvC is placed to cut the non-target strand
+    references: [sternberg-2015, jiang-2016]
+    actions:
+      - { type: activate, actor: cas9, by: dna }
+
+  - id: cleavage
+    title: Double-strand cleavage
+    summary: HNH and RuvC cut one strand each
+    description: >
+      HNH cuts the target strand and RuvC the non-target strand, three base pairs from the PAM. The
+      result is a double-strand break, drawn here with blunt ends.
+    keyEvents:
+      - HNH cuts the strand paired with the guide
+      - RuvC cuts the displaced strand
+      - Both cuts together make a double-strand break
+    references: [jinek-2012]
+    actions:
+      - { type: cleave, target: dna.cut, lesion: double-strand-break, by: cas9 }
+
+  - id: release
+    title: Release of the break
+    summary: Cas9 leaves and the broken ends are exposed
+    description: >
+      Cas9 holds on to the cut DNA for a long time in vitro. In cells, other machinery such as a
+      transcribing RNA polymerase can dislodge it. The exposed ends are then repaired by the cell,
+      which is the step that edits the sequence and is not shown.
+    keyEvents:
+      - The guide unpairs and the DNA strands pair again on both sides of the cut
+      - Cas9 and the sgRNA leave
+      - The double-strand break is open to the repair machinery
+    references: [sternberg-2014, clarke-2018]
+    actions:
+      - { type: unpair, target: sgrna }
+      - { type: anneal, target: dna.protospacer }
+      - { type: vacate, actor: cas9, target: dna }
+      - { type: vacate, actor: cas9, target: sgrna }
+      - { type: hide, actor: cas9 }
+      - { type: hide, actor: sgrna }
+
+references:
+  - { id: jinek-2012, citation: Jinek et al. (2012) Science, pmid: "22745249", doi: 10.1126/science.1225829 }
+  - { id: sternberg-2014, citation: Sternberg et al. (2014) Nature, pmid: "24476820", doi: 10.1038/nature13011 }
+  - { id: sternberg-2015, citation: Sternberg et al. (2015) Nature, pmid: "26524520", doi: 10.1038/nature15544 }
+  - { id: jiang-2016, citation: Jiang et al. (2016) Science, pmid: "26841432", doi: 10.1126/science.aad8282 }
+  - { id: jiang-doudna-2017, citation: Jiang & Doudna (2017) Annu Rev Biophys, pmid: "28375731", doi: 10.1146/annurev-biophys-062215-010822 }
+  - { id: clarke-2018, citation: Clarke et al. (2018) Mol Cell, pmid: "29979968", doi: 10.1016/j.molcel.2018.06.005 }

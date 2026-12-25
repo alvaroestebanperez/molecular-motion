@@ -110,7 +110,7 @@ describe('static site', () => {
   it('gives every mechanism of the viewer a way in from the site', () => {
     const linked = new Set(EXAMPLE_PAGES.map(page => page.mechanism));
     expect([...linked].sort()).toEqual(Object.keys(MECHANISMS).sort());
-    for (const item of USE_CASES) if (item.href) expect(item.href).toMatch(/^\/(examples\/[a-z-]+\/|app\/#\/mechanisms\/[a-z0-9-]+)$/);
+    for (const item of USE_CASES) if (item.href) expect(item.href).toMatch(/^\/(examples\/[a-z0-9-]+\/|app\/#\/mechanisms\/[a-z0-9-]+)$/);
   });
 
   it('has the social card its pages name', () => {
