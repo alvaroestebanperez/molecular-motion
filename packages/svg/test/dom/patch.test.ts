@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { compileMechanism } from '@molecular-motion/core';
 import { parseMechanism } from '@molecular-motion/core/yaml';
-import { buildSvgScene, molecularMotionCss, renderSvg } from '@molecular-motion/svg';
+import { buildSvgScene, molecularMotionCss, renderSvg } from '../../src/index';
 import { patchSvg } from '../../src/dom/patch';
 import { firstAppearances, upcomingActors } from '../../src/dom/playback';
 
