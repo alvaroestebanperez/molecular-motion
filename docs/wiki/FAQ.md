@@ -18,7 +18,7 @@ The app encodes edited documents in the part of the URL after `#`. Anyone who re
 
 ## Why does my link fail to open?
 
-Copy the entire link, including the fragment after `#`. If a chat tool shortened it or the document exceeds the [sharing limits](../../README.md#share-a-mechanism), send the YAML as a file. The recipient can paste it into the [playground](https://molecular-motion.alvaroesteban.dev/app/#/playground).
+Copy the entire link, including the fragment after `#`. If a chat tool shortened it or the document exceeds the [sharing limits](Export-and-Share.md#sharing-limits), send the YAML as a file. The recipient can paste it into the [playground](https://molecular-motion.alvaroesteban.dev/app/#/playground).
 
 ## Why is video unavailable?
 

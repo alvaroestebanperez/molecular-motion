@@ -21,7 +21,8 @@ const file = exportSvg(scene, { theme: 'light' });   // a standalone SVG documen
 - `renderSvg(scene)` gives the markup alone, to be styled with `molecularMotionCss`.
 - `exportPng` rasterises in a browser.
 - `geometryFrame` and `interpolateGeometry` give the geometry between two steps, for hosts that animate.
+- `@molecular-motion/svg/dom` is a second entry, for the browser: `createFigure` keeps a live figure in an element and moves it from step to step. The main entry never loads it.
 
-For a ready-made player use [`@molecular-motion/react`](https://www.npmjs.com/package/@molecular-motion/react).
+For a ready-made player use [`@molecular-motion/react`](https://www.npmjs.com/package/@molecular-motion/react), or [`@molecular-motion/element`](https://github.com/alvaroestebanperez/molecular-motion/tree/main/packages/element) in a page without React.
 
 See the [repository](https://github.com/alvaroestebanperez/molecular-motion) for the language, the examples and the design documents. MIT licensed.

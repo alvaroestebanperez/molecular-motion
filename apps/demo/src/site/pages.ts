@@ -106,6 +106,7 @@ const WALKTHROUGHS: Omit<ExamplePage, 'poster'>[] = [
     excerpt: { actors: ['dna', 'rpa', 'rad51'], steps: ['nucleation'] },
     related: [
       { href: '/examples/dna-repair/', label: 'DNA repair: base excision repair and PARP1', note: 'A single-strand break, detected and signalled by PARP1.' },
+      { href: '/examples/crispr-cas9/', label: 'CRISPR-Cas9 gene editing', note: 'Where such a break can come from: a nuclease guided by RNA.' },
       { href: '/app/#/mechanisms/double-holliday-junction', label: 'Double Holliday junction', note: 'The other outcome of strand invasion: a crossover.' },
       { href: '/examples/cell-signaling/', label: 'Cell signalling: cGAS–STING', note: 'A protein that assembles on double-stranded DNA in the cytosol.' },
     ],
@@ -132,6 +133,30 @@ const WALKTHROUGHS: Omit<ExamplePage, 'poster'>[] = [
       { href: '/examples/protein-dna-interaction/', label: 'Protein–DNA interactions', note: 'Proteins placed on DNA by coordinate, with a footprint.' },
       { href: '/examples/cell-signaling/', label: 'Cell signalling: cGAS–STING', note: 'A signal that ends with a transcription factor entering the nucleus.' },
       { href: '/app/#/mechanisms/p53-mdm2-feedback', label: 'p53–MDM2 negative feedback', note: 'A transcription factor that induces its own inhibitor.' },
+    ],
+  },
+  {
+    slug: 'crispr-cas9',
+    mechanism: 'crispr-cas9',
+    title: 'Interactive CRISPR-Cas9 Visualization | Molecular Motion',
+    description: 'Animated, step-by-step SVG visualization of CRISPR-Cas9: PAM recognition, R-loop formation and the double-strand break, with its YAML source.',
+    heading: 'Interactive CRISPR-Cas9 Visualization',
+    name: 'CRISPR-Cas9 gene editing',
+    lede: 'How Cas9 uses a guide RNA to find one sequence in the genome and cut it, as an animated SVG figure you can step through: from intact DNA to an exposed double-strand break. The whole figure is generated from one YAML file.',
+    biology: [
+      '<strong>Cas9</strong> is a bacterial enzyme that cuts the DNA its RNA tells it to. A <strong>single guide RNA</strong> (sgRNA) has two parts: a scaffold that Cas9 holds, and a spacer of 20 nucleotides that matches the target. The complex first looks for a <strong>PAM</strong>, a short motif next to the target, which is 5′-NGG-3′ for the <em>Streptococcus pyogenes</em> enzyme shown here. A matching sequence without a PAM is ignored.',
+      'At a PAM the DNA opens and the spacer pairs with one strand, the target strand, while the other is displaced. This three-stranded structure is an <strong>R-loop</strong>. Extensive pairing lets Cas9 take its active conformation, and its two nuclease domains cut one strand each, three base pairs from the PAM: HNH the target strand, RuvC the other. Cas9 makes the break, but the edit comes from the cell repairing it, by end joining or by copying a template, which this example does not show.',
+    ],
+    representation: [
+      'The DNA has <strong>coordinates</strong>: 60 base pairs, with the protospacer at 10–30, the PAM at 30–33 and the cut site at 27. The sgRNA is an <code>rna</code> actor with coordinates of its own. An <strong>alignment</strong> declares that its first 20 nucleotides correspond to the protospacer, which is what lets <code>pair</code> join them and nothing else.',
+      'The R-loop takes two actions. <code>unwind</code> separates the DNA strands along the protospacer, and <code>pair</code> joins the spacer to the target strand. The order matters: <code>pair</code> never opens a duplex, so without the <code>unwind</code> the compiler rejects the document. The displaced strand, the hybrid and the free end of the RNA are drawn from that state.',
+      'Cas9 <code>occupy</code>s two molecules at once, the target and the scaffold of the sgRNA. It is drawn on the DNA, and a dashed band in its colour marks the stretch of RNA it holds. <code>activate</code> changes its state, one <code>cleave</code> with the lesion <code>double-strand-break</code> cuts both strands, and <code>unpair</code> and <code>anneal</code> undo the R-loop and leave the break in place. The scaffold is shortened, and the enzyme, which really encloses the R-loop, rests on top of it so that the strands stay visible.',
+    ],
+    excerpt: { actors: ['sgrna', 'cas9'], steps: ['r-loop', 'cleavage'] },
+    related: [
+      { href: '/examples/protein-dna-interaction/', label: 'Protein–DNA interactions in homologous recombination', note: 'What can happen next: a double-strand break repaired from a template.' },
+      { href: '/examples/dna-repair/', label: 'DNA repair: base excision repair and PARP1', note: 'A break in one strand, detected and sealed.' },
+      { href: '/examples/gene-expression/', label: 'Gene expression', note: 'Another RNA paired with one strand of an open duplex.' },
     ],
   },
   {
@@ -222,6 +247,7 @@ export const USE_CASES: { title: string; text: string; href?: string }[] = [
   { title: 'DNA repair visualization', text: 'Base excision repair, single-strand break repair and homologous recombination, lesion by lesion.', href: '/examples/dna-repair/' },
   { title: 'Protein–DNA interactions', text: 'Proteins that bind a site or coat a stretch of DNA, placed by coordinate.', href: '/examples/protein-dna-interaction/' },
   { title: 'Transcription and gene expression', text: 'A transcript that grows on its template, loses its intron and meets a ribosome in the cytoplasm.', href: '/examples/gene-expression/' },
+  { title: 'Gene editing', text: 'Cas9 and its guide RNA, from the PAM to the double-strand break.', href: '/examples/crispr-cas9/' },
   { title: 'Membrane receptor signalling', text: 'Ligand binding, dimerization and trans-phosphorylation of a receptor in the membrane.', href: '/examples/membrane-receptor/' },
   { title: 'Cell signalling', text: 'A signal followed across the cytosol, the ER, the Golgi and the nucleus.', href: '/examples/cell-signaling/' },
   { title: 'Teaching molecular biology', text: 'Lectures, courses and textbooks online where a student steps through a mechanism at their own pace.' },
@@ -230,7 +256,7 @@ export const USE_CASES: { title: string; text: string; href?: string }[] = [
 
 export const FAQ: { question: string; answer: string }[] = [
   { question: 'What is Molecular Motion?', answer: `${DEFINITION} You describe a mechanism in YAML or JSON, and it draws the molecules, animates each step and gives you a player to navigate them.` },
-  { question: 'What does it visualize?', answer: 'Molecular mechanisms: proteins, DNA, RNA, small molecules, complexes, membranes and cell compartments, and what happens between them step by step. Examples in the repository cover DNA repair, homologous recombination, transcription and splicing, receptor signalling and a feedback loop.' },
+  { question: 'What does it visualize?', answer: 'Molecular mechanisms: proteins, DNA, RNA, small molecules, complexes, membranes and cell compartments, and what happens between them step by step. Examples in the repository cover DNA repair, homologous recombination, CRISPR-Cas9, transcription and splicing, receptor signalling and a feedback loop.' },
   { question: 'Which language and technologies does it use?', answer: 'It is written in TypeScript and runs in any JavaScript project. Figures are SVG. The core and the renderer have no DOM dependency and run in Node; the player is a React component.' },
   { question: 'Can it draw DNA, RNA and proteins?', answer: 'Yes. DNA and RNA are drawn as helices and strands with real coordinates and 5′→3′ polarity, and proteins as surfaces with their state, modifications and binding partners.' },
   { question: 'Can it show molecular interactions?', answer: 'Yes. Binding, recruitment, activation, inhibition, post-translational modification, cleavage, ligation, synthesis, degradation and translocation are actions of the language, and each one is animated.' },

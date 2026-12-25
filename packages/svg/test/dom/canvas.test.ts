@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canvasFor, textScaleFor } from '../src/MechanismStage';
+import { canvasFor, textScaleFor } from '../../src/dom/canvas';
 
 describe('canvas and text size for the room the stage has', () => {
   it('uses the wide canvas with room, a squarer one in a narrow container and a smaller one on a phone', () => {

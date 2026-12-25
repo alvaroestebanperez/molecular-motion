@@ -1,14 +1,19 @@
 # Changelog
 
-The packages, `@molecular-motion/core`, `@molecular-motion/svg`, `@molecular-motion/react` and `@molecular-motion/three`, are versioned and released together.
+The packages, `@molecular-motion/core`, `@molecular-motion/svg`, `@molecular-motion/react`, `@molecular-motion/element` and `@molecular-motion/three`, are versioned and released together.
 
 Before `1.0` the schema is not stable. A new `schemaVersion` may arrive in a minor release; documents written for an earlier one keep loading, migrated automatically.
 
 ## Unreleased
 
+- New package `@molecular-motion/element`: the `<molecular-motion>` tag plays a mechanism, inline or from a file, in any wiki, static site or HTML page, without React or an iframe. It comes as modules for bundlers and as one file for a CDN. The [embedding guide](docs/wiki/Embed-Web-Component.md) covers Astro, Docusaurus, Hugo, MkDocs and MediaWiki.
+- New entry `@molecular-motion/svg/dom`, with what the two players share and no framework: `createFigure`, `patchSvg`, step timing, canvas sizes and player styles. The code moved there from `@molecular-motion/react`, whose exports and behaviour have not changed.
 - New optional package `@molecular-motion/three`: draws a scene with three.js, with proteins as surfaces, a right-handed double helix, lipid bilayers and labels that place themselves. SVG remains the renderer for export, thumbnails and browsers without WebGL.
 - The mechanism viewer has a 2D/3D switch. three.js is only downloaded when a reader chooses 3D, and downloads still use the SVG figure.
 - `@molecular-motion/svg` exports the geometry another renderer needs (`helixY`, `strandRelaxation`, `actorParticles`, `actorChainGeometry`, `joinGeometry`, `coordinateMapOf`, `smallMoleculeGeometry` and others). What it draws has not changed.
+- New example, `examples/crispr-cas9.yaml`, with its own page on the website: Cas9 and its guide RNA find a PAM, form an R-loop and cut both strands.
+- The website has a new social card, which shows a figure next to the YAML that draws it.
+- The README is shorter. Export, sharing, embedding and React details moved to the [wiki guides](docs/wiki/Home.md), and the full [roadmap](docs/roadmap.md) has its own page.
 
 ## 0.3.1
 

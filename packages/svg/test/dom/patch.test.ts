@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { compileMechanism } from '@molecular-motion/core';
 import { parseMechanism } from '@molecular-motion/core/yaml';
 import { buildSvgScene, molecularMotionCss, renderSvg } from '@molecular-motion/svg';
-import { patchSvg } from '../src/patch';
-import { firstAppearances, upcomingActors } from '../src/player';
+import { patchSvg } from '../../src/dom/patch';
+import { firstAppearances, upcomingActors } from '../../src/dom/playback';
 
 const mechanism = compileMechanism(parseMechanism(readFileSync('examples/parp1-ssb-repair.yaml', 'utf8')));
 const markup = (step: string, ghosts: string[] = []) => renderSvg(buildSvgScene(mechanism.at(step), { ghosts }), { idPrefix: 'p' });

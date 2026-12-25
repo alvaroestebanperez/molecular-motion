@@ -8,6 +8,7 @@
       "@molecular-motion/core": ["../../packages/core/src/index.ts"],
       "@molecular-motion/core/yaml": ["../../packages/core/src/yaml.ts"],
       "@molecular-motion/svg": ["../../packages/svg/src/index.ts"],
+      "@molecular-motion/svg/dom": ["../../packages/svg/src/dom.ts"],
       "@molecular-motion/react": ["../../packages/react/src/index.tsx"],
       "@molecular-motion/three": ["../../packages/three/src/index.ts"]
     }

@@ -1,4 +1,5 @@
-import { interpolateGeometry, nucleicLayerMarkup, type GeometryFrame } from '@molecular-motion/svg';
+import { interpolateGeometry, type GeometryFrame } from '../frame';
+import { nucleicLayerMarkup } from '../render';
 
 /**
  * Drives the nucleic layers of a rendered figure from one geometry to another (ADR 0001). It knows two

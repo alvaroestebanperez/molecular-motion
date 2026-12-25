@@ -2,7 +2,7 @@
 // "Before" is the committed renderer, bundled once into artifacts/callout-diff/_before/:
 //   mkdir -p artifacts/callout-diff/_before && git archive HEAD packages/svg/src | tar -x -C artifacts/callout-diff/_before
 //   npx esbuild artifacts/callout-diff/_before/packages/svg/src/index.ts --bundle --format=esm --platform=node --external:@molecular-motion/core --outfile=artifacts/callout-diff/_before/svg.mjs
-//   npx esbuild packages/react/src/player.ts --bundle --format=esm --platform=node --external:@molecular-motion/core --external:react --outfile=artifacts/callout-diff/_before/player.mjs
+//   npx esbuild packages/svg/src/dom/playback.ts --bundle --format=esm --platform=node --external:@molecular-motion/core --outfile=artifacts/callout-diff/_before/player.mjs
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { compileMechanism } from '../packages/core/dist/index.js';
