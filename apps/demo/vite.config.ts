@@ -39,6 +39,7 @@ const alias = {
   '@molecular-motion/core': source('core/src/index.ts'),
   '@molecular-motion/svg': source('svg/src/index.ts'),
   '@molecular-motion/react': source('react/src/index.tsx'),
+  '@molecular-motion/three': source('three/src/index.ts'),
 };
 
 const SITE_MODULE = '/src/site/render.ts';
@@ -99,6 +100,8 @@ function site(): Plugin {
 export default defineConfig({
   plugins: [react(), schemas(), site()],
   resolve: { alias },
+  // Only imported when a reader chooses 3D. Found that late, they would make the dev server reload the page.
+  optimizeDeps: { include: ['three', 'three/addons/controls/OrbitControls.js'] },
   build: {
     rollupOptions: {
       // The standalone iframe and the script that hydrates static pages are separate entries.
