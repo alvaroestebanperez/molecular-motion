@@ -239,7 +239,7 @@ export const CAPABILITIES: { title: string; text: string }[] = [
   { title: 'DNA and RNA', text: 'A double helix with coordinates and strand polarity: breaks, lesions, resection, synthesis, unwinding, pairing between molecules, splicing and strand exchange.' },
   { title: 'Molecular interactions', text: 'Binding and release, recruitment, activation, inhibition, phosphorylation, ubiquitination, PARylation, cleavage, ligation, degradation and translocation.' },
   { title: 'Membranes and compartments', text: 'A lipid bilayer with proteins that span it, and bands for the nucleus, cytoplasm, ER, Golgi, mitochondrion, endosome or compartments you name.' },
-  { title: 'Animation and interaction', text: 'Steps morph into one another instead of redrawing. A React player adds a timeline, playback, keyboard navigation and selectable molecules.' },
+  { title: 'Animation and interaction', text: 'Steps morph into one another instead of redrawing. The player, a web component or a React component, adds a timeline, playback and keyboard navigation.' },
   { title: 'Figures for publication', text: 'Any step exports as a standalone SVG, or as PNG in the browser, in a light or dark theme. The same code runs in Node, without a browser.' },
 ];
 
@@ -257,9 +257,9 @@ export const USE_CASES: { title: string; text: string; href?: string }[] = [
 export const FAQ: { question: string; answer: string }[] = [
   { question: 'What is Molecular Motion?', answer: `${DEFINITION} You describe a mechanism in YAML or JSON, and it draws the molecules, animates each step and gives you a player to navigate them.` },
   { question: 'What does it visualize?', answer: 'Molecular mechanisms: proteins, DNA, RNA, small molecules, complexes, membranes and cell compartments, and what happens between them step by step. Examples in the repository cover DNA repair, homologous recombination, CRISPR-Cas9, transcription and splicing, receptor signalling and a feedback loop.' },
-  { question: 'Which language and technologies does it use?', answer: 'It is written in TypeScript and runs in any JavaScript project. Figures are SVG. The core and the renderer have no DOM dependency and run in Node; the player is a React component.' },
+  { question: 'Which language and technologies does it use?', answer: 'It is written in TypeScript and runs in any JavaScript project. Figures are SVG. The core and the renderer have no DOM dependency and run in Node. The player comes as a web component, <molecular-motion>, for any HTML page and as a React component. A separate package draws the same scenes in 3D with three.js.' },
   { question: 'Can it draw DNA, RNA and proteins?', answer: 'Yes. DNA and RNA are drawn as helices and strands with real coordinates and 5′→3′ polarity, and proteins as surfaces with their state, modifications and binding partners.' },
   { question: 'Can it show molecular interactions?', answer: 'Yes. Binding, recruitment, activation, inhibition, post-translational modification, cleavage, ligation, synthesis, degradation and translocation are actions of the language, and each one is animated.' },
-  { question: 'Are the diagrams interactive?', answer: 'Yes. The React player has a step timeline, play and pause, keyboard navigation and selectable molecules. It respects the reduced-motion preference, and every figure carries a text alternative.' },
+  { question: 'Are the diagrams interactive?', answer: 'Yes. The player has a step timeline, play and pause, and keyboard navigation, both as a web component and in React, where molecules can also be selected. It respects the reduced-motion preference, and every figure carries a text alternative.' },
   { question: 'How is it different from a molecular structure viewer?', answer: 'A structure viewer such as Mol* or NGL shows the three-dimensional structure of a molecule from its atomic coordinates. Molecular Motion shows what molecules do: a schematic, step-by-step account of a mechanism, at the level of a review figure. It does not read PDB files and is not a simulation.' },
 ];
