@@ -22,26 +22,38 @@ const button = (view: '2D' | '3D') => `.view-switch button:${view === '2D' ? 'fi
 const step = () => find('.viewer__caption > p').textContent;
 
 /** The page is a fresh module each time, as on a reload. */
-async function open() {
+async function open(hash = '#/mechanisms/gene-expression') {
   vi.resetModules();
   vi.doMock('@molecular-motion/three', renderer);
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-  window.location.hash = '#/mechanisms/gene-expression';
+  window.location.hash = hash;
   document.body.innerHTML = '<div id="root"></div>';
   await act(async () => { await import('../src/main'); });
 }
 
-beforeEach(() => { localStorage.clear(); Object.assign(three, { available: true, refuse: false, open: 0, scenes: [], resets: 0 }); });
-afterEach(() => { vi.unstubAllGlobals(); });
+const listeners: EventListenerOrEventListenerObject[] = [];
+const listen = window.addEventListener.bind(window);
 
-it('draws the same step in 3D, follows the player and goes back to the SVG', async () => {
+beforeEach(() => {
+  localStorage.clear();
+  Object.assign(three, { available: true, refuse: false, open: 0, scenes: [], resets: 0 });
+  vi.spyOn(window, 'addEventListener').mockImplementation((type, listener, options) => {
+    if (type === 'hashchange' && listener) listeners.push(listener);
+    return listen(type, listener, options);
+  });
+});
+afterEach(() => {
+  while (listeners.length) window.removeEventListener('hashchange', listeners.pop()!);
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+it('starts in 3D by default, follows the player, switches to 2D and back', async () => {
   await open();
-  expect(find('.viewer__canvas svg')).not.toBeNull();
-  await click('[aria-label="Next step"]');
-  await click(button('3D'));
   expect(find('.viewer__canvas')).toBeNull();
   expect(find('.viewer__three .mm-three')).not.toBeNull();
   expect(three.open).toBe(1);
+  await click('[aria-label="Next step"]');
 
   const figure = find('.viewer__three');
   const press = (target: HTMLElement, key: string) => act(async () => { target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true })); });
@@ -57,22 +69,78 @@ it('draws the same step in 3D, follows the player and goes back to the SVG', asy
   expect(find('.viewer__canvas svg')).not.toBeNull();
   expect(step()).toBe('Step 3/7');
   expect(three.open).toBe(0);
+
+  await click(button('3D'));
+  expect(find('.viewer__canvas')).toBeNull();
+  expect(find('.viewer__three .mm-three')).not.toBeNull();
+  expect(three.open).toBe(1);
 });
 
 it('remembers the choice', async () => {
   await open();
+  await click(button('2D'));
+  expect(localStorage.getItem('molecular-motion:view')).toBe('2d');
   await click(button('3D'));
   // `npm run check:browser` reloads the page: Vitest does not mock a module that StrictMode asks for twice at once.
   expect(localStorage.getItem('molecular-motion:view')).toBe('3d');
-  await click(button('2D'));
-  expect(localStorage.getItem('molecular-motion:view')).toBe('2d');
 });
 
-it.each([['WebGL is missing', { available: false }], ['the browser refuses a context', { refuse: true }]])('keeps the SVG and says why when %s', async (_, state) => {
+it.each([['WebGL is missing', { available: false }], ['the browser refuses a context', { refuse: true }]])('falls back quietly on load and explains why on explicit 3D click when %s', async (_, state) => {
   Object.assign(three, state);
   await open();
+  expect(find('.viewer__canvas svg')).not.toBeNull();
+  expect(find('.view-switch [role=status]').textContent).toBe('');
+  expect(find(button('2D')).getAttribute('aria-pressed')).toBe('true');
+
   await click(button('3D'));
   expect(find('.viewer__canvas svg')).not.toBeNull();
   expect(find('.view-switch [role=status]').textContent).toContain('WebGL 2 is unavailable');
   expect(find(button('2D')).getAttribute('aria-pressed')).toBe('true');
+});
+
+it('opens the playground in 3D by default and switches cleanly to 2D', async () => {
+  await open('#/playground');
+  expect(find('.playground__preview .viewer__three .mm-three')).not.toBeNull();
+  expect(three.open).toBe(1);
+  await click('.playground__preview ' + button('2D'));
+  expect(find('.playground__preview .mm-stage svg')).not.toBeNull();
+  expect(three.open).toBe(0);
+});
+
+it('hydrates static site figures in 3D by default with a 2D switch', async () => {
+  vi.resetModules();
+  vi.doMock('@molecular-motion/three', renderer);
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const { renderSite } = await import('../src/site/render');
+  const html = renderSite({ css: '/site.css', player: '/embed.js', gallery: '/gallery.js' })
+    .find(file => file.path === 'examples/dna-repair/index.html')!.content;
+  document.body.innerHTML = html.match(/<main[^>]*>([\s\S]+?)<\/main>/)![1]!;
+  await act(async () => { await import('../src/embed'); });
+  expect(find('[data-player] .viewer__three .mm-three')).not.toBeNull();
+  expect(three.open).toBe(1);
+  await click('[data-player] ' + button('2D'));
+  expect(find('[data-player] .mm-stage svg')).not.toBeNull();
+  expect(three.open).toBe(0);
+});
+
+it('opens /embed/ in 3D by default and honours ?view=2d', async () => {
+  vi.resetModules();
+  vi.doMock('@molecular-motion/three', renderer);
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  history.replaceState(null, '', '/embed/#/gene-expression/elongation');
+  document.body.innerHTML = '<div id="root"></div>';
+  await act(async () => { await import('../src/frame'); });
+  expect(find('.viewer__three .mm-three')).not.toBeNull();
+  expect(three.open).toBe(1);
+  await click(button('2D'));
+  expect(find('.mm-stage svg')).not.toBeNull();
+  expect(three.open).toBe(0);
+
+  vi.resetModules();
+  vi.doMock('@molecular-motion/three', renderer);
+  history.replaceState(null, '', '/embed/?view=2d#/gene-expression/elongation');
+  document.body.innerHTML = '<div id="root"></div>';
+  await act(async () => { await import('../src/frame'); });
+  expect(find('.mm-stage svg')).not.toBeNull();
+  expect(three.open).toBe(0);
 });

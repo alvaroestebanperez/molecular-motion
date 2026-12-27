@@ -1,16 +1,37 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import type { MechanismSnapshot } from '@molecular-motion/core';
-import { buildSvgScene, type LayoutReservation, type ProteinActorVisuals } from '@molecular-motion/svg';
+import { instanceDefinition, type MechanismDefinition, type MechanismSnapshot } from '@molecular-motion/core';
+import { buildSvgScene, mechanismReservation, type LayoutReservation, type ProteinActorVisuals } from '@molecular-motion/svg';
+import { MechanismStage, PlaybackControls, useMechanismPlayer, useMolecularMotionStyles } from '@molecular-motion/react';
 import type { ThreeStage } from '@molecular-motion/three';
 
-/** The renderer and three.js itself: a separate chunk, only fetched by readers who ask for 3D. */
+/** The renderer and three.js itself: a separate chunk, only fetched when 3D is active. */
 type Three = typeof import('@molecular-motion/three');
 
 const VIEW_KEY = 'molecular-motion:view';
 const LOAD_ERROR = 'The 3D view could not be loaded. Try again.';
 const NO_WEBGL = 'This browser cannot draw in 3D (WebGL 2 is unavailable).';
 
-const stored = () => { try { return localStorage.getItem(VIEW_KEY) === '3d'; } catch { return false; } };
+let threePromise: Promise<Three> | null = null;
+const loadThree = () => (threePromise ??= import('@molecular-motion/three').catch(error => {
+  threePromise = null;
+  throw error;
+}));
+
+const stored = (fallback: boolean) => {
+  try {
+    const saved = localStorage.getItem(VIEW_KEY);
+    return saved === '2d' ? false : saved === '3d' ? true : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+export interface StageViewOptions {
+  /** Starting view when no preference is stored (or when `remember` is false). Defaults to `'3d'`. */
+  initial?: '2d' | '3d';
+  /** Read and write the reader's choice in `localStorage`. Defaults to `true`. */
+  remember?: boolean;
+}
 
 export interface StageView {
   /** The reader wants 3D. */
@@ -19,26 +40,39 @@ export interface StageView {
   three: Three | null;
   error: string;
   choose(wanted: boolean): void;
-  /** Go back to 2D and say why. */
+  /** Go back to 2D and explain why if the reader asked for 3D explicitly. */
   fail(message?: string): void;
 }
 
-/** Which renderer draws the stage. The choice is remembered between visits. */
-export function useStageView(): StageView {
-  const [wanted, setWanted] = useState(stored);
+/** Which renderer draws the stage. Defaults to 3D with automatic fallback to SVG without WebGL. */
+export function useStageView({ initial = '3d', remember = true }: StageViewOptions = {}): StageView {
+  const defaultWanted = initial === '3d';
+  const [wanted, setWanted] = useState(() => remember ? stored(defaultWanted) : defaultWanted);
   const [three, setThree] = useState<Three | null>(null);
   const [error, setError] = useState('');
+  const explicit = useRef(false);
+
   const choose = useCallback((next: boolean) => {
+    explicit.current = true;
     setWanted(next);
     setError('');
-    try { localStorage.setItem(VIEW_KEY, next ? '3d' : '2d'); } catch { /* storage unavailable */ }
-  }, []);
-  const fail = useCallback((message = NO_WEBGL) => { choose(false); setError(message); }, [choose]);
+    if (remember) {
+      try { localStorage.setItem(VIEW_KEY, next ? '3d' : '2d'); } catch { /* storage unavailable */ }
+    }
+  }, [remember]);
+
+  const fail = useCallback((message = NO_WEBGL) => {
+    setWanted(false);
+    setError(explicit.current ? message : '');
+    if (remember && explicit.current) {
+      try { localStorage.setItem(VIEW_KEY, '2d'); } catch { /* storage unavailable */ }
+    }
+  }, [remember]);
 
   useEffect(() => {
     if (!wanted || three) return;
     let cancelled = false;
-    import('@molecular-motion/three').then(
+    loadThree().then(
       module => { if (!cancelled) module.isWebGLAvailable() ? setThree(module) : fail(); },
       () => { if (!cancelled) fail(LOAD_ERROR); },
     );
@@ -65,13 +99,22 @@ interface ThreeFigureProps {
   snapshot: MechanismSnapshot;
   proteinVisuals?: ProteinActorVisuals;
   reservation?: LayoutReservation;
+  note?: string;
   /** Called for ←/→ while the figure has focus. */
   onNavigate(direction: -1 | 1): void;
   onError(): void;
 }
 
 /** The current step drawn by `@molecular-motion/three`, moving from one step to the next. */
-export function ThreeFigure({ three, snapshot, proteinVisuals, reservation, onNavigate, onError }: ThreeFigureProps) {
+export function ThreeFigure({
+  three,
+  snapshot,
+  proteinVisuals,
+  reservation,
+  note = 'Drag sideways to turn the figure.',
+  onNavigate,
+  onError,
+}: ThreeFigureProps) {
   const host = useRef<HTMLDivElement>(null);
   const stage = useRef<ThreeStage | null>(null);
   const scene = useMemo(() => buildSvgScene(snapshot, { proteinVisuals, reservation }), [snapshot, proteinVisuals, reservation]);
@@ -91,7 +134,73 @@ export function ThreeFigure({ three, snapshot, proteinVisuals, reservation, onNa
   return <div className="viewer__three" role="group" aria-label="3D figure" aria-roledescription="mechanism viewer"
     aria-keyshortcuts="ArrowLeft ArrowRight" tabIndex={0} onKeyDown={onKeyDown}>
     <div className="viewer__three-figure" ref={host} />
-    <p>Drag sideways to turn the figure. Downloads use the 2D view.
+    <p>{note}
       <button type="button" onClick={() => stage.current?.resetView()}>Front view</button></p>
   </div>;
+}
+
+export interface InteractiveMechanismProps {
+  definition: MechanismDefinition;
+  initialStep?: number | string;
+  autoplay?: boolean;
+  loop?: boolean;
+  stepDuration?: number;
+  controls?: boolean;
+  proteinVisuals?: ProteinActorVisuals;
+  className?: string;
+  onStepChange?: (snapshot: MechanismSnapshot) => void;
+}
+
+/** Self-contained player with a 2D/3D switch, defaulting to 3D with automatic SVG fallback. */
+export function InteractiveMechanism({
+  definition,
+  initialStep,
+  autoplay,
+  loop,
+  stepDuration,
+  controls = true,
+  proteinVisuals,
+  className = '',
+  onStepChange,
+}: InteractiveMechanismProps) {
+  useMolecularMotionStyles();
+  const player = useMechanismPlayer(definition, { initialStep, autoplay, loop, stepDuration, onStepChange });
+  const view = useStageView();
+  const [selectedActor, setSelectedActor] = useState<string | null>(null);
+  const reservation = useMemo(() => mechanismReservation(player.mechanism), [player.mechanism]);
+  const { snapshot } = player;
+  const selected = selectedActor ? instanceDefinition(snapshot.definition, selectedActor) : undefined;
+  const navigate = useCallback((direction: -1 | 1) => {
+    player.setPlaying(false);
+    direction === 1 ? player.next() : player.previous();
+  }, [player]);
+
+  return <section className={`mm-player mm-player--switchable ${className}`.trim()} aria-label={definition.mechanism.name}>
+    <header className="mm-player__header" aria-live="polite">
+      <div className="mm-player__bar">
+        <p className="mm-player__eyebrow">Step {player.stepIndex + 1}/{player.length}</p>
+        <ViewSwitch view={view} onChange={() => setSelectedActor(null)} />
+      </div>
+      <h2>{snapshot.step.title}</h2>
+      {(snapshot.step.summary ?? snapshot.step.description) && <p>{snapshot.step.summary ?? snapshot.step.description}</p>}
+    </header>
+    {view.three ? <ThreeFigure
+      three={view.three}
+      snapshot={snapshot}
+      proteinVisuals={proteinVisuals}
+      reservation={reservation}
+      onNavigate={navigate}
+      onError={view.fail}
+    /> : <MechanismStage
+      mechanism={player.mechanism}
+      stepIndex={player.stepIndex}
+      ghosts={player.upcoming}
+      proteinVisuals={proteinVisuals}
+      selectedActor={selectedActor}
+      onSelectActor={setSelectedActor}
+      onNavigate={navigate}
+    />}
+    {selected && !view.three && <p className="mm-player__header" role="status"><strong>{selected.label ?? selected.id}</strong>{selected.description && ` — ${selected.description}`}</p>}
+    {controls && <PlaybackControls player={player} />}
+  </section>;
 }

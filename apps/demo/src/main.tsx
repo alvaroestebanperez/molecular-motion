@@ -4,14 +4,14 @@ import { compileMechanism, MechanismValidationError, type MechanismSnapshot } fr
 import { parseMechanism } from '@molecular-motion/core/yaml';
 import { buildSvgScene, exportPng, exportSvg, mechanismReservation, type LayoutReservation, type ProteinActorVisuals } from '@molecular-motion/svg';
 import {
-  MechanismStage, MolecularMechanism, PlaybackControls, StepDetails, StepThumbnails, StepTimeline, VisualVocabulary, useMechanismPlayer, useMolecularMotionStyles,
+  MechanismStage, PlaybackControls, StepDetails, StepThumbnails, StepTimeline, VisualVocabulary, useMechanismPlayer, useMolecularMotionStyles,
 } from '@molecular-motion/react';
 import { EXAMPLES, PROTEIN_VISUALS, type Example } from './examples';
 import { Logo } from './Logo';
 import { MovieButton } from './movie/MovieButton';
 import { ShareButton } from './ShareButton';
 import { openShare, type SharedMechanism } from './share';
-import { ThreeFigure, useStageView, ViewSwitch } from './ThreeFigure';
+import { InteractiveMechanism, ThreeFigure, useStageView, ViewSwitch } from './ThreeFigure';
 import './styles.css';
 
 const REPOSITORY = 'https://github.com/alvaroestebanperez/molecular-motion';
@@ -232,6 +232,7 @@ function MechanismPage({ example }: { example: Example }) {
         snapshot={snapshot}
         proteinVisuals={example.proteinVisuals}
         reservation={reservation}
+        note="Drag sideways to turn the figure. Downloads use the 2D view."
         onNavigate={navigate}
         onError={view.fail}
       /> : <MechanismStage
@@ -330,7 +331,7 @@ function PlaygroundEditor({ initial, shared, save }: { initial: SharedMechanism;
       <div className="playground__preview">
         {result.definition
           // The same presentation choices as the mechanism pages, by the id of what is being edited.
-          ? <MolecularMechanism key={revision} definition={result.definition} initialStep={stepIndex}
+          ? <InteractiveMechanism key={revision} definition={result.definition} initialStep={stepIndex}
               onStepChange={snapshot => setStepIndex(snapshot.stepIndex)} proteinVisuals={PROTEIN_VISUALS[result.definition.mechanism.id]} />
           : <pre className="panel error" role="alert">{result.error}</pre>}
       </div>
