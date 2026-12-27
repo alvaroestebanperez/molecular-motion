@@ -118,4 +118,31 @@ describe('static site', () => {
     // PNG header: width and height are the two big-endian integers after the IHDR tag.
     expect([card.readUInt32BE(16), card.readUInt32BE(20)]).toEqual([1200, 630]);
   });
+
+  it('gives the interactive /app/ entry crawlable metadata and WebApplication structured data', () => {
+    const appHtml = readFileSync(repository('apps/demo/app/index.html'), 'utf8');
+    const title = all(appHtml, /<title>([^<]*)<\/title>/g);
+    expect(title).toHaveLength(1);
+    expect(title[0]!.length).toBeLessThanOrEqual(60);
+    const description = all(appHtml, /<meta name="description" content="([^"]*)" \/>/g);
+    expect(description).toHaveLength(1);
+    expect(description[0]!.length).toBeGreaterThan(70);
+    expect(description[0]!.length).toBeLessThanOrEqual(160);
+    expect(all(appHtml, /<link rel="canonical" href="([^"]*)" \/>/g)).toEqual([`${SITE}/app/`]);
+    const blocks = all(appHtml, /<script type="application\/ld\+json">([\s\S]*?)<\/script>/g);
+    expect(blocks).toHaveLength(1);
+    const graph = JSON.parse(blocks[0]!)['@graph'] as { '@type': string; author?: { '@id'?: string }; about?: { '@id'?: string } }[];
+    expect(graph[0]).toMatchObject({
+      '@type': 'WebApplication',
+      about: { '@id': `${SITE}/#software` },
+      author: { '@id': 'https://alvaroesteban.dev/#person' },
+    });
+  });
+
+  it('cross-links DNA repair walkthroughs to the companion wiki on alvaroesteban.dev', () => {
+    const dnaRepair = pages.find(item => pathOf(item) === '/examples/dna-repair/')!.content;
+    const hr = pages.find(item => pathOf(item) === '/examples/protein-dna-interaction/')!.content;
+    expect(dnaRepair).toContain('href="https://alvaroesteban.dev/wiki/hrd/"');
+    expect(hr).toContain('href="https://alvaroesteban.dev/wiki/homologous-recombination/"');
+  });
 });

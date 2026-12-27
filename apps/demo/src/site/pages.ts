@@ -65,8 +65,8 @@ const WALKTHROUGHS: Omit<ExamplePage, 'poster'>[] = [
   {
     slug: 'dna-repair',
     mechanism: 'parp1-ssb-repair',
-    title: 'Interactive DNA Repair Visualization | Molecular Motion',
-    description: 'Animated, step-by-step SVG visualization of DNA repair: base excision repair and PARP1 signalling at a single-strand break, with its YAML source.',
+    title: 'Interactive DNA Repair: BER & PARP1 | Molecular Motion',
+    description: 'Interactive SVG animation of base excision repair (OGG1, APE1) and PARP1 signalling at a DNA single-strand break, with step-by-step playback and YAML source.',
     heading: 'Interactive DNA Repair Visualization',
     name: 'DNA repair',
     lede: 'Base excision repair of an oxidized base, and how PARP1 signals the single-strand break it leaves behind, as an animated SVG figure you can step through. The whole figure is generated from one YAML file.',
@@ -84,6 +84,7 @@ const WALKTHROUGHS: Omit<ExamplePage, 'poster'>[] = [
       { href: '/examples/protein-dna-interaction/', label: 'Protein–DNA interactions in homologous recombination', note: 'Repair of a double-strand break: RPA and RAD51 on single-stranded DNA.' },
       { href: '/app/#/mechanisms/double-holliday-junction', label: 'Double Holliday junction', note: 'Second-end capture, and resolution as a crossover.' },
       { href: '/examples/gene-expression/', label: 'Gene expression', note: 'DNA as a template: transcription and splicing.' },
+      { href: 'https://alvaroesteban.dev/wiki/hrd/', label: 'Homologous recombination deficiency (HRD)', note: 'Why PARP1 inhibition is synthetically lethal in BRCA1/BRCA2-deficient tumours.' },
     ],
   },
   {
@@ -109,6 +110,7 @@ const WALKTHROUGHS: Omit<ExamplePage, 'poster'>[] = [
       { href: '/examples/crispr-cas9/', label: 'CRISPR-Cas9 gene editing', note: 'Where such a break can come from: a nuclease guided by RNA.' },
       { href: '/app/#/mechanisms/double-holliday-junction', label: 'Double Holliday junction', note: 'The other outcome of strand invasion: a crossover.' },
       { href: '/examples/cell-signaling/', label: 'Cell signalling: cGAS–STING', note: 'A protein that assembles on double-stranded DNA in the cytosol.' },
+      { href: 'https://alvaroesteban.dev/wiki/homologous-recombination/', label: 'Homologous recombination (illustrated wiki)', note: 'Full cited walkthrough of end resection, RAD51 filament assembly and SDSA.' },
     ],
   },
   {
@@ -186,8 +188,8 @@ const WALKTHROUGHS: Omit<ExamplePage, 'poster'>[] = [
   {
     slug: 'cell-signaling',
     mechanism: 'cgas-sting',
-    title: 'Cell Signalling Visualization: cGAS–STING | Molecular Motion',
-    description: 'Animated SVG visualization of a cell signalling pathway: cGAS senses cytosolic DNA, cGAMP activates STING, and IRF3 is phosphorylated and enters the nucleus.',
+    title: 'cGAS–STING Cell Signalling Animation | Molecular Motion',
+    description: 'Interactive SVG animation of the cGAS–STING cell signalling pathway: cytosolic DNA sensing, cGAMP, STING ER-to-Golgi trafficking, TBK1, and IRF3 activation.',
     heading: 'Visualizing Cell Signalling: the cGAS–STING Pathway',
     name: 'Cell signalling',
     lede: 'A signal followed from its trigger to the nucleus: DNA in the cytosol, a second messenger, a membrane protein that changes compartment, a kinase and a transcription factor. The example is the cGAS–STING pathway of innate immunity.',
