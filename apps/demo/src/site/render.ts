@@ -149,6 +149,10 @@ export function Figure() {
   return <MolecularMechanism definition={parseMechanism(source)} controls />;
 }`;
 
+const ELEMENT_USAGE = (file: string) => `<script type="module" src="https://cdn.jsdelivr.net/npm/@molecular-motion/element/dist/molecular-motion.js"></script>
+
+<molecular-motion src="/${file}"></molecular-motion>`;
+
 function reference(item: ReferenceDefinition): string {
   const href = item.pmid ? `https://pubmed.ncbi.nlm.nih.gov/${item.pmid}/`
     : item.doi ? `https://doi.org/${item.doi}`
@@ -217,13 +221,15 @@ ${cards(CAPABILITIES)}
 <section aria-labelledby="install">
 <h2 id="install">Install</h2>
 <p>To put an interactive figure on a website without installing packages, open <a href="/app/#/playground/example/gene-expression/elongation">a mechanism in the playground</a> and choose <strong>Share → Embed → Copy code</strong>. Paste the iframe into your page.</p>
-<p>Three packages, versioned together. They are ES modules for Node.js 20 or newer and for any bundler.</p>
-${code('npm install @molecular-motion/core @molecular-motion/svg     # figures, with or without a browser\nnpm install @molecular-motion/core @molecular-motion/react   # the React player', 'Terminal')}
+<p>Five packages, versioned together. They are ES modules for Node.js 20 or newer and for any bundler.</p>
+${code('npm install @molecular-motion/core @molecular-motion/svg     # figures, with or without a browser\nnpm install @molecular-motion/core @molecular-motion/react   # the React player\nnpm install @molecular-motion/element                       # the <molecular-motion> tag', 'Terminal')}
 <p>A mechanism is a list of actors and a list of steps. Each step is a list of actions on those actors:</p>
 ${code(QUICK_START, 'mechanism.yaml')}
-<p>The React player turns that file into an animated figure with controls:</p>
+<p>On any HTML page, one script adds a tag that turns that file into an animated figure with controls. It needs no framework and no build step:</p>
+${code(ELEMENT_USAGE('mechanism.yaml'), 'index.html')}
+<p>In a React application, use the React player:</p>
 ${code(REACT_USAGE('mechanism.yaml'), 'Figure.tsx')}
-<p>Without React, <code>@molecular-motion/svg</code> gives the SVG of any step as a string, in Node or in a browser. The <a href="${REPOSITORY}#readme">README</a> shows both, <a href="${DOCS}/language.md">the language</a> describes every part of a document, and <a href="${DOCS}/actions.md">Actions</a> lists every action a step can contain.</p>
+<p>Without a player, <code>@molecular-motion/svg</code> gives the SVG of any step as a string, in Node or in a browser, and <code>@molecular-motion/three</code> draws the same scenes in 3D. The <a href="${REPOSITORY}/wiki/Embed-Web-Component">embedding guide</a> covers wikis and static sites, the <a href="${REPOSITORY}#readme">README</a> shows every way to install it, <a href="${DOCS}/language.md">the language</a> describes every part of a document, and <a href="${DOCS}/actions.md">Actions</a> lists every action a step can contain.</p>
 </section>
 
 <section aria-labelledby="use-cases">
@@ -261,7 +267,7 @@ ${exampleCards()}
 <li><a href="${DOCS}/actions.md">Actions</a>: every action, with its fields.</li>
 <li><a href="/app/#/visual-language">Visual language</a>: the catalog of SVG primitives for proteins, nucleic acids, lesions, modifications and membranes.</li>
 <li><a href="/app/#/playground">Playground</a>: edit a YAML document and see the figure change.</li>
-<li><a href="${REPOSITORY}">Source code on GitHub</a>, and the packages on npm: <a href="${NPM}/core">core</a>, <a href="${NPM}/svg">svg</a> and <a href="${NPM}/react">react</a>.</li>
+<li><a href="${REPOSITORY}">Source code on GitHub</a>, and the packages on npm: <a href="${NPM}/core">core</a>, <a href="${NPM}/svg">svg</a>, <a href="${NPM}/react">react</a>, <a href="${NPM}/element">element</a> and <a href="${NPM}/three">three</a>.</li>
 </ul>
 </section>`;
   const graph = [
@@ -386,7 +392,9 @@ ${paragraphs(page.biology)}
 <h2 id="representation">How Molecular Motion represents it</h2>
 ${paragraphs(page.representation)}
 ${page.excerpt ? code(excerpt(page, mechanism.source), `From examples/${file}`) : `<details><summary>Read the YAML</summary>${code(mechanism.source, file)}</details>`}
-<p><a href="${REPOSITORY}/blob/main/examples/${file}">View the complete YAML on GitHub</a>. To use it on a page, load it in the React player.</p>
+<p><a href="${REPOSITORY}/blob/main/examples/${file}">View the complete YAML on GitHub</a>. To use it on a page, put the file on your site and add the <code>&lt;molecular-motion&gt;</code> tag:</p>
+${code(ELEMENT_USAGE(file), 'index.html')}
+<p>Or load it in the React player:</p>
 ${code(REACT_USAGE(file), 'Figure.tsx')}
 <p><a href="${DOCS}/language.md">The language</a> describes actors, sites and coordinates, and <a href="${DOCS}/actions.md">Actions</a> lists every action used here. <a href="/app/#/playground/example/${definition.mechanism.id}/${page.poster}">Edit this example in the playground</a> to try a change and share your version.</p>
 </section>
@@ -432,10 +440,10 @@ const llms = (pages: Page[]) => `# Molecular Motion
 
 > ${DEFINITION}
 
-A mechanism is described in YAML or JSON: the molecules that take part (proteins, DNA, RNA, small molecules, complexes), where they are (membranes and cell compartments) and what happens step by step (binding, recruitment, activation, inhibition, modification, cleavage, ligation, synthesis, degradation, translocation). The library draws it as SVG, animates each step into the next, and provides a React player. It shows what molecules do in a mechanism; it is not a 3D structure viewer and not a simulation.
+A mechanism is described in YAML or JSON: the molecules that take part (proteins, DNA, RNA, small molecules, complexes), where they are (membranes and cell compartments) and what happens step by step (binding, recruitment, activation, inhibition, modification, cleavage, ligation, synthesis, degradation, translocation). The library draws it as SVG, animates each step into the next, and provides a player as a web component and as a React component. It shows what molecules do in a mechanism; it is not a 3D structure viewer and not a simulation.
 
 - Language: TypeScript. Runs in Node.js 20 or newer and in browsers.
-- Packages: @molecular-motion/core (language, validation, state), @molecular-motion/svg (layout and SVG), @molecular-motion/react (player).
+- Packages: @molecular-motion/core (language, validation, state), @molecular-motion/svg (layout and SVG), @molecular-motion/react (React player), @molecular-motion/element (the <molecular-motion> web component), @molecular-motion/three (3D renderer).
 - License: MIT.
 
 ## Pages
