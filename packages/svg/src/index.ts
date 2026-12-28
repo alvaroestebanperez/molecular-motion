@@ -1,5 +1,5 @@
-export { buildSvgScene, chainReach, defaultColor, HELIX, PAIRING, pairingGeometry } from './scene';
-export type { PairingGeometry, SceneActor, SceneCompartmentConflict, SceneFootprint, SceneConnection, SceneLesion, SceneNucleicAcid, SceneOptions, ScenePairing, ScenePairingSegment, SceneSite, SceneStrandSpan, SvgScene } from './scene';
+export { buildSvgScene, chainReach, defaultColor, HELIX, NUCLEIC_ORIGIN_PALETTE, PAIRING, pairingGeometry, pairingLoopGeometry } from './scene';
+export type { PairingGeometry, PairingLoopGeometry, SceneActor, SceneCompartmentConflict, SceneFootprint, SceneConnection, SceneLesion, SceneNucleicAcid, SceneOptions, ScenePairing, ScenePairingLoop, ScenePairingSegment, SceneSite, SceneStrandSpan, SvgScene } from './scene';
 // What a renderer other than SVG needs to draw a scene: the same geometry, before it becomes markup.
 export {
   actorChainGeometry, actorParticles, actorRepeatedMarker, areaLabels, calloutText, freeStrandEnds, helixPhase, helixY, JOIN, joinGeometry,

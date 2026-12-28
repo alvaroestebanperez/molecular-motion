@@ -2,7 +2,7 @@ export { compileMechanism, diff, initialState, DEFAULT_ACTION_DURATION } from '.
 export type { CompiledMechanism, CompileOptions } from './engine';
 export { MechanismValidationError, validateMechanism } from './validate';
 export type { ValidateOptions } from './validate';
-export { migrateV1, migrateV2, migrateV3, migrateV4, migrateV5, migrateV6 } from './migrate';
+export { CURRENT_SCHEMA_VERSION, migrateV1, migrateV2, migrateV3, migrateV4, migrateV5, migrateV6, migrateV7 } from './migrate';
 export {
   anonymousAttachment, boundTo, componentOf, interactionId, occupancyId, partnersOf, primaryPartner,
 } from './bindings';

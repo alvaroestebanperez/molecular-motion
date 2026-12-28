@@ -1,7 +1,7 @@
 import { renderRepeatedMarker } from './repeated-marker';
 import type { LesionType } from '@molecular-motion/core';
 import {
-  areaLabels, actorRepeatedMarker, actorChainGeometry, actorChainReach, actorParticles, chainBase, chainGeometry, hashString, helixPhase, helixY, HELIX, MOLECULE_ACTOR_SCALE, moleculeAtoms, moleculeTopology, calloutText, CHAIN_CALLOUT_PLACES, freeStrandEnds, JOIN, joinGeometry, labelBox, labelGeometry, pairingGeometry, relaxedAt, strandIndex, strandMissingAt,
+  areaLabels, actorRepeatedMarker, actorChainGeometry, actorChainReach, actorParticles, chainBase, chainGeometry, hashString, helixPhase, helixY, HELIX, MOLECULE_ACTOR_SCALE, moleculeAtoms, moleculeTopology, calloutText, CHAIN_CALLOUT_PLACES, freeStrandEnds, JOIN, joinGeometry, labelBox, labelGeometry, pairingGeometry, pairingLoopGeometry, relaxedAt, strandIndex, strandMissingAt,
   type SceneActor, type SceneConnection, type SceneJoin, type SceneMembrane, type SceneNucleicAcid, type SceneRegion, type SvgScene,
 } from './scene';
 import { geometryFrame, type FramePairing, type GeometryFrame } from './frame';
@@ -168,8 +168,15 @@ export function describeScene(scene: SvgScene): string {
   });
   // Structure only: which strand is paired with which, and what that leaves unpaired. No named structures.
   const span = (item: { acid: string; strand: string; from: number; to: number }) => `${labels.get(item.acid) ?? item.acid} ${item.strand} strand ${item.from}–${item.to}`;
-  const paired = scene.pairings.flatMap(pairing => pairing.segments.map(segment =>
-    [`${span(segment.traveller)} paired with ${span(segment.host)}`, ...segment.unpaired.map(item => `${span(item)} unpaired`)].join('; ')));
+  const paired = scene.pairings.flatMap(pairing => [
+    ...pairing.segments.map(segment =>
+      [`${span(segment.traveller)} paired with ${span(segment.host)}`, ...segment.unpaired.map(item => `${span(item)} unpaired`)].join('; ')),
+    ...(pairing.loops ?? []).map(loop => {
+      const left = pairing.segments[loop.from]!;
+      const excisedId = loop.excisionOn === 'traveller' ? left.traveller.acid : left.host.acid;
+      return `${labels.get(left.traveller.acid) ?? left.traveller.acid} ${left.traveller.strand} strand loops continuously across the excision on ${labels.get(excisedId) ?? excisedId}`;
+    }),
+  ]);
   // A join in words, from material identity alone (ADR 0004 §5.8): which strand of which molecule continues as which. No products, no named outcome.
   const joined = (scene.joins ?? []).map(({ from, to, broken }) =>
     `${labels.get(from.acid) ?? from.acid} ${from.strand} strand ${broken ? 'was joined to' : 'continues as'} ${labels.get(to.acid) ?? to.acid} ${to.strand} strand at ${from.at}`
@@ -187,9 +194,26 @@ export function describeScene(scene: SvgScene): string {
   ].filter(Boolean).join(' ');
 }
 
+/** Origin-colour CSS custom properties for a nucleic-acid group, omitted when no origin colour is set (ADR 0005 D2). */
+function dnaColorStyle(color: string | undefined): string {
+  if (!color) return '';
+  const safe = escape(color);
+  return ` style="--mm-dna:${safe};--mm-dna-back:color-mix(in srgb,${safe} 42%,var(--mm-surface));--mm-dna-rung:color-mix(in srgb,${safe} 62%,var(--mm-surface))"`;
+}
+
+/** Exact midpoint split (de Casteljau at t = 0.5) of a cubic Bézier curve, for two-origin join links. */
+function splitCubic(a: { x: number; y: number }, b: { x: number; y: number }, c: { x: number; y: number }, d: { x: number; y: number }) {
+  const mid = (p: { x: number; y: number }, q: { x: number; y: number }) => ({ x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 });
+  const m01 = mid(a, b); const m12 = mid(b, c); const m23 = mid(c, d);
+  const m012 = mid(m01, m12); const m123 = mid(m12, m23); const m = mid(m012, m123);
+  const path = (p0: { x: number; y: number }, p1: { x: number; y: number }, p2: { x: number; y: number }, p3: { x: number; y: number }) =>
+    `M${round(p0.x)} ${round(p0.y)}C${round(p1.x)} ${round(p1.y)} ${round(p2.x)} ${round(p2.y)} ${round(p3.x)} ${round(p3.y)}`;
+  return [path(a, m01, m012, m), path(m, m123, m23, d)] as const;
+}
+
 /**
- * Strands paired across two molecules (RFC 0006 §10): each travelling strand, its base pairs to the
- * partner, and its free ends. One keyed group per strand pair, so a pairing that grows is the same element.
+ * Strands paired across two molecules (RFC 0006 §10, ADR 0005 D1–D2): each travelling strand, its base pairs to the
+ * partner, any continuous loops across an excision, and its free ends. One keyed group per strand pair, so a pairing that grows is the same element.
  */
 function pairedStrands(frame: GeometryFrame, pairing: FramePairing): string {
   const line = (points: { x: number; y: number }[]) => `M${points.map(point => `${round(point.x)} ${round(point.y)}`).join('L')}`;
@@ -214,30 +238,45 @@ function pairedStrands(frame: GeometryFrame, pairing: FramePairing): string {
     }
     return [part];
   });
+  const loopParts = (pairing.loops ?? []).flatMap(loop => pairingLoopGeometry(frame, pairing.segments, loop) ?? []);
+  const loopPaths = loopParts.map(part => line(part.points)).join('');
   const rungs = parts.flatMap(part => part.rungs.map(line)).join('');
-  const nascent = parts.flatMap(part => part.nascent.map(line)).join('');
+  const nascent = [...parts.flatMap(part => part.nascent), ...loopParts.flatMap(part => part.nascent)].map(line).join('');
   const ends = parts.flatMap(part => part.ends).map(end => `<text class="mm-dna__polarity" x="${round(end.x)}" y="${round(end.y + 4)}">${end.label}</text>`).join('');
   const tube = (d: string) => `<g class="mm-dna__front"><path class="mm-dna__tube" d="${d}"/><path class="mm-dna__shine" d="${d}"/></g>`;
-  return `<g class="mm-dna mm-pairing" data-key="pairing:${escape(pairing.key)}" aria-hidden="true">`
+  const originColor = parts[0]?.color;
+  return `<g class="mm-dna mm-pairing" data-key="pairing:${escape(pairing.key)}"${dnaColorStyle(originColor)} aria-hidden="true">`
     + `<path class="mm-dna__rungs" d="${rungs}"/>`
     + tube(strands.join(''))
+    + (loopPaths ? `<g class="mm-pairing__loop">${tube(loopPaths)}</g>` : '')
     + fading.map(({ opacity, d }) => `<g class="mm-dna__fading" opacity="${fade(opacity)}">${tube(d)}</g>`).join('')
     + (nascent ? `<path class="mm-dna__nascent mm-dna__nascent--front" d="${nascent}"/>` : '')
     + ends + '</g>';
 }
 
 /**
- * The link that draws a covalent join (ADR 0004 §5.1): a strand, from the drawn end of one stretch to the
- * drawn start of the next. One keyed group per directed join. A join whose bond is broken has no link:
- * its two ends are drawn where their own material is (§5.6).
+ * The link that draws a covalent join (ADR 0004 §5.1, ADR 0005 D2–D3): a strand, from the drawn end of
+ * one stretch to the drawn start of the next. One keyed group per directed join. A join whose bond is
+ * broken has no link: its two ends are drawn where their own material is (§5.6).
  */
 function joinLink(frame: GeometryFrame, join: SceneJoin): string {
   if (join.broken) return '';
   const geometry = joinGeometry(frame, join);
   if (!geometry) return '';
-  const { from, to, controls: [first, second] } = geometry;
+  const { from, to, controls: [first, second], fromColor, toColor } = geometry;
+  const opacity = join.share === undefined ? '' : ` opacity="${fade(join.share)}"`;
+  const half = (d: string, color?: string) => `<g class="mm-dna__front"${dnaColorStyle(color)}><path class="mm-dna__tube" d="${d}"/><path class="mm-dna__shine" d="${d}"/></g>`;
+  if (fromColor || toColor) {
+    if (fromColor === toColor) {
+      const d = `M${round(from.x)} ${round(from.y)}C${round(first.x)} ${round(first.y)} ${round(second.x)} ${round(second.y)} ${round(to.x)} ${round(to.y)}`;
+      return `<g class="mm-dna mm-join" data-key="join:${escape(join.key)}"${dnaColorStyle(fromColor)} aria-hidden="true"${opacity}>`
+        + `<g class="mm-dna__front"><path class="mm-dna__tube" d="${d}"/><path class="mm-dna__shine" d="${d}"/></g></g>`;
+    }
+    const [leftD, rightD] = splitCubic(from, first, second, to);
+    return `<g class="mm-dna mm-join" data-key="join:${escape(join.key)}" aria-hidden="true"${opacity}>${half(leftD, fromColor)}${half(rightD, toColor)}</g>`;
+  }
   const d = `M${round(from.x)} ${round(from.y)}C${round(first.x)} ${round(first.y)} ${round(second.x)} ${round(second.y)} ${round(to.x)} ${round(to.y)}`;
-  return `<g class="mm-dna mm-join" data-key="join:${escape(join.key)}" aria-hidden="true"${join.share === undefined ? '' : ` opacity="${fade(join.share)}"`}>`
+  return `<g class="mm-dna mm-join" data-key="join:${escape(join.key)}" aria-hidden="true"${opacity}>`
     + `<g class="mm-dna__front"><path class="mm-dna__tube" d="${d}"/><path class="mm-dna__shine" d="${d}"/></g></g>`;
 }
 
@@ -248,7 +287,7 @@ function joinLink(frame: GeometryFrame, join: SceneJoin): string {
 export function nucleicLayerMarkup(frame: GeometryFrame, idPrefix = 'mm', options: { junctionMarks?: boolean } = {}): { acids: string; pairings: string; joins: string } {
   const prefix = escape(idPrefix);
   return {
-    acids: frame.nucleicAcids.map(acid => `<g class="mm-dna" data-key="acid:${escape(acid.id)}" aria-hidden="true">${helix(acid, frame.width, prefix, options.junctionMarks ?? true)}</g>`).join(''),
+    acids: frame.nucleicAcids.map(acid => `<g class="mm-dna" data-key="acid:${escape(acid.id)}"${dnaColorStyle(acid.color)} aria-hidden="true">${helix(acid, frame.width, prefix, options.junctionMarks ?? true)}</g>`).join(''),
     pairings: frame.pairings.map(pairing => pairedStrands(frame, pairing)).join(''),
     joins: (frame.joins ?? []).map(join => joinLink(frame, join)).join(''),
   };
@@ -308,7 +347,7 @@ function helix(acid: SceneNucleicAcid, width: number, prefix: string, junctionMa
   for (const range of [...acid.missing ?? [], ...acid.away ?? []]) gaps.push([strandIndex(range.strand), range.x0 <= firstX ? -Infinity : range.x0, range.x1 >= lastX ? Infinity : range.x1]);
   const beyond: [0 | 1, number, number][] = extent ? ([0, 1] as const).flatMap((strand): [0 | 1, number, number][] => [[strand, -Infinity, extent.x0], [strand, extent.x1, Infinity]]) : [];
   gaps.push(...beyond);
-  for (const item of joined) gaps.push([strandIndex(item.strand), item.x - JOIN.inset, item.x + JOIN.inset]);
+  for (const item of joined) gaps.push([strandIndex(item.strand), item.x <= firstX ? -Infinity : item.x - JOIN.inset, item.x >= lastX ? Infinity : item.x + JOIN.inset]);
   // Polarity is labelled where it tells the story: the molecule's ends, resected ends and the two sides
   // of a DSB. A nick or SSB keeps its strand continuous for labelling, so no 5′/3′ crowds the lesion.
   const polarityCuts: [0 | 1, number, number][] = [
@@ -316,15 +355,15 @@ function helix(acid: SceneNucleicAcid, width: number, prefix: string, junctionMa
     ...freeEnds.map(([strand, x]): [0 | 1, number, number] => [strand, x - FREE_END, x + FREE_END]),
     ...[...acid.missing ?? [], ...acid.away ?? []].map((range): [0 | 1, number, number] => [strandIndex(range.strand), range.x0, range.x1]),
     ...beyond,
-    ...joined.map((item): [0 | 1, number, number] => [strandIndex(item.strand), item.x - JOIN.inset, item.x + JOIN.inset]),
+    ...joined.map((item): [0 | 1, number, number] => [strandIndex(item.strand), item.x <= firstX ? 0 : item.x - JOIN.inset, item.x >= lastX ? width : item.x + JOIN.inset]),
   ];
   // A strand that leaves for another molecule does not end there, so those edges carry no label.
-  // Nor does a strand that a link continues. Its end is one only while that bond is broken, and then the
-  // label is the one covalent polarity gives it (ADR 0004 §5.7): `exposed` is per side of the boundary.
+  // Nor does a strand that a link or pairing loop continues. Its end is one only while that bond is broken
+  // or unbonded (asymmetric flap), and then the label is the one covalent polarity gives it (ADR 0004 §5.7, ADR 0005 D4).
   const continuing = [
     ...(acid.away ?? []).flatMap((range): [0 | 1, number][] => [
-      ...(range.continues[0] || range.joined?.[0] ? [[strandIndex(range.strand), range.x0] as [0 | 1, number]] : []),
-      ...(range.continues[1] || range.joined?.[1] ? [[strandIndex(range.strand), range.x1] as [0 | 1, number]] : []),
+      ...(range.continues[0] || range.joined?.[0] || range.looped?.[0] ? [[strandIndex(range.strand), range.x0] as [0 | 1, number]] : []),
+      ...(range.continues[1] || range.joined?.[1] || range.looped?.[1] ? [[strandIndex(range.strand), range.x1] as [0 | 1, number]] : []),
     ]),
     ...joined.flatMap((item): [0 | 1, number][] => [
       ...(item.exposed[0] ? [] : [[strandIndex(item.strand), item.x - JOIN.inset] as [0 | 1, number]]),

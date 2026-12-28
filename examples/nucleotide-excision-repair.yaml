@@ -1,0 +1,260 @@
+# @author Álvaro Esteban Pérez
+# @category DNA repair
+# @poster dual-incision
+schemaVersion: 8
+
+mechanism:
+  id: nucleotide-excision-repair
+  name: Nucleotide excision repair
+  description: >
+    Global-genome nucleotide excision repair (GG-NER) removes helix-distorting UV photoproducts
+    and bulky DNA adducts. XPC–RAD23B senses the distortion and recruits TFIIH to unwind a ~24-bp
+    bubble; XPA and RPA verify the lesion and position XPF–ERCC1 and XPG to make asymmetric 5′ and
+    3′ incisions. Release of the damaged 24-nt oligonucleotide leaves a single-stranded gap filled
+    by DNA polymerase δ–PCNA and sealed by DNA ligase I. Schematic: TFIIH subunits (XPB/XPD) and
+    RFC clamp loading are grouped for clarity.
+  references: [sugasawa-1998, scharer-2013, marteijn-2014]
+
+compartments: [nucleus]
+
+actors:
+  - id: dna
+    type: dna
+    label: Chromosomal DNA
+    description: Nuclear duplex DNA carrying a helix-distorting UV photoproduct on the top strand.
+    compartment: nucleus
+    nucleic: { length: 80 }
+    sites:
+      - { id: lesion, at: 38, strand: top, label: Bulky UV photoproduct }
+      - { id: distortion, span: [32, 44], strand: both, label: Helix distortion }
+      - { id: bubble, span: [26, 50], label: 24-bp unwound bubble }
+      - { id: cut-5p, at: 26, strand: top, label: 5′ incision site (XPF–ERCC1) }
+      - { id: cut-3p, at: 50, strand: top, label: 3′ incision site (XPG) }
+      - { id: template, span: [26, 50], strand: bottom, label: Undamaged template strand }
+  - id: excised-oligo
+    type: dna
+    label: Excised 24-nt oligo
+    description: Damaged 24-nucleotide single-stranded oligonucleotide released in complex with TFIIH after dual incision.
+    color: "#d97706"
+    compartment: nucleus
+    nucleic: { length: 24, form: single }
+    sites:
+      - { id: adduct, at: 12, strand: top, label: Excised bulky adduct }
+    initial: { present: false }
+  - id: xpc
+    type: complex
+    label: XPC–RAD23B
+    description: Global-genome damage sensor that recognizes thermodynamically destabilized duplexes opposite bulky lesions.
+    color: "#7c9cc4"
+    compartment: nucleus
+    footprint: { length: 12, form: duplex }
+  - id: tfiih
+    type: complex
+    label: TFIIH
+    description: Multi-subunit transcription/repair helicase complex (XPB and XPD) that opens the DNA bubble and verifies the lesion.
+    color: "#8b78d0"
+    compartment: nucleus
+    initial: { activity: inactive }
+  - id: xpa
+    type: protein
+    label: XPA
+    description: Damage verification and scaffold protein that coordinates assembly of the pre-incision complex.
+    color: "#dca064"
+    compartment: nucleus
+  - id: rpa
+    type: complex
+    label: RPA
+    description: Replication protein A, protecting the undamaged single-stranded bottom strand across the bubble and repair gap.
+    color: "#5aa9a0"
+    compartment: nucleus
+    copies: 2
+    footprint: { length: 12, form: single }
+  - id: xpf
+    type: complex
+    label: XPF–ERCC1
+    description: Structure-specific endonuclease that cuts the damaged strand 5′ to the lesion.
+    color: "#d5839a"
+    compartment: nucleus
+  - id: xpg
+    type: protein
+    label: XPG
+    description: Structure-specific endonuclease that cuts the damaged strand 3′ to the lesion.
+    color: "#c58fc9"
+    compartment: nucleus
+  - id: pol-delta
+    type: complex
+    label: Pol δ–PCNA
+    description: Replicative DNA polymerase complex that fills the 24-nt excision gap using the undamaged strand as template.
+    color: "#8fae86"
+    compartment: nucleus
+  - id: lig1
+    type: protein
+    label: DNA ligase I
+    description: Seals the final phosphodiester nick to restore an intact DNA duplex.
+    color: "#6fa3c9"
+    compartment: nucleus
+
+steps:
+  - id: lesion
+    title: Bulky UV lesion forms
+    summary: A helix-distorting adduct damages the top strand
+    description: >
+      Ultraviolet radiation or bulky chemical mutagens create a helix-distorting lesion (such as a
+      6-4 photoproduct or cyclobutane pyrimidine dimer) on the top strand, disrupting local base
+      pairing and stalling transcription and replication.
+    keyEvents:
+      - A bulky adduct forms on the top strand at coordinate 38
+      - Both DNA backbones remain unbroken
+    references: [scharer-2013, marteijn-2014]
+    actions:
+      - { type: damage, target: dna.lesion, lesion: adduct }
+
+  - id: recognition
+    title: Damage recognition by XPC–RAD23B
+    summary: XPC–RAD23B binds the distorted duplex around the lesion
+    description: >
+      In global-genome NER, the XPC–RAD23B complex scans chromatin for local thermodynamic
+      instability rather than the chemical lesion itself, binding across the distorted duplex to
+      initiate repair.
+    keyEvents:
+      - XPC–RAD23B occupies the 12-bp distorted region spanning the adduct
+      - The complex prepares a platform to recruit TFIIH
+    references: [sugasawa-1998, scharer-2013]
+    actions:
+      - { type: occupy, actor: xpc, target: dna.distortion, strand: both }
+
+  - id: bubble-opening
+    title: TFIIH opens a 24-bp repair bubble
+    summary: XPB and XPD helicases unwind the duplex around the lesion
+    description: >
+      XPC–RAD23B recruits the multi-subunit TFIIH complex and departs as the XPB and XPD helicases
+      open an ~24-bp bubble around the damage. XPD stalls directly on the bulky adduct, verifying
+      that the lesion resides on the top strand.
+    keyEvents:
+      - XPC–RAD23B hands off the lesion to TFIIH
+      - TFIIH is activated and unwinds coordinates 26–50 into an open bubble
+    references: [scharer-2013, marteijn-2014]
+    actions:
+      - { type: vacate, actor: xpc, target: dna }
+      - { type: hide, actor: xpc }
+      - { type: recruit, actor: tfiih, target: dna.lesion }
+      - { type: activate, actor: tfiih, by: dna }
+      - { type: unwind, target: dna.bubble, by: tfiih }
+
+  - id: pre-incision
+    title: Pre-incision complex assembly
+    summary: RPA coats the undamaged strand while XPA positions XPF–ERCC1 and XPG
+    description: >
+      RPA coats and protects the exposed undamaged bottom strand across the bubble. XPA confirms
+      the lesion and helps position the two structure-specific endonucleases at the duplex–bubble
+      junctions: XPF–ERCC1 on the 5′ side and XPG on the 3′ side.
+    keyEvents:
+      - Two RPA complexes coat the single-stranded bottom template strand (26–50)
+      - XPA binds at the verified lesion
+      - XPF–ERCC1 docks at the 5′ junction (26) and XPG at the 3′ junction (50)
+    references: [scharer-2013, marteijn-2014]
+    actions:
+      - { type: coat, actors: ["rpa#1", "rpa#2"], target: dna.template, strand: bottom }
+      - { type: recruit, actor: xpa, target: dna.lesion }
+      - { type: recruit, actor: xpf, target: dna.cut-5p }
+      - { type: recruit, actor: xpg, target: dna.cut-3p }
+
+  - id: dual-incision
+    title: Dual incision by XPF–ERCC1 and XPG
+    summary: Coordinated 5′ and 3′ cuts flank the bulky lesion
+    description: >
+      XPF–ERCC1 incises the damaged top strand 5′ to the lesion first, followed by XPG incising 3′
+      to the lesion. Together, the dual cuts liberate a 24-nucleotide oligonucleotide carrying the
+      bulky adduct.
+    keyEvents:
+      - XPF–ERCC1 nicks the top strand at coordinate 26 (5′ of the lesion)
+      - XPG nicks the top strand at coordinate 50 (3′ of the lesion)
+    references: [scharer-2013, marteijn-2014]
+    actions:
+      - { type: cleave, target: dna.cut-5p, lesion: nick, by: xpf }
+      - { type: cleave, target: dna.cut-3p, lesion: nick, by: xpg }
+
+  - id: excision
+    title: Excision of the 24-nt damaged oligonucleotide
+    summary: The incised oligonucleotide departs with TFIIH, leaving a 24-nt gap
+    description: >
+      The incised 24-nucleotide fragment containing the UV adduct is released in complex with
+      TFIIH, while XPA, XPF–ERCC1, and XPG dissociate. RPA remains on the exposed undamaged bottom
+      strand, protecting the 24-nt single-stranded gap for repair synthesis.
+    keyEvents:
+      - The 24-nt damaged oligonucleotide is excised from the top strand (26–50)
+      - TFIIH carries away the excised lesion-bearing oligonucleotide
+      - RPA protects the exposed 24-nt single-stranded template strand
+    references: [scharer-2013, marteijn-2014]
+    actions:
+      - { type: unbind, actor: tfiih, target: dna }
+      - { type: unbind, actor: xpa, target: dna }
+      - { type: unbind, actor: xpf, target: dna }
+      - { type: unbind, actor: xpg, target: dna }
+      - { type: hide, actor: xpa }
+      - { type: hide, actor: xpf }
+      - { type: hide, actor: xpg }
+      - { type: vacate, actor: "rpa#1", target: dna }
+      - { type: vacate, actor: "rpa#2", target: dna }
+      - { type: anneal, target: dna.bubble }
+      - { type: resect, target: dna.cut-5p, length: 24 }
+      - { type: repair, target: dna.lesion }
+      - { type: coat, actors: ["rpa#1", "rpa#2"], target: dna.template, strand: bottom }
+      - { type: synthesize, product: excised-oligo, compartment: nucleus }
+      - { type: damage, target: excised-oligo.adduct, lesion: adduct }
+      - { type: bind, actor: tfiih, target: excised-oligo.adduct }
+
+  - id: resynthesis
+    title: Repair synthesis across the 24-nt gap
+    summary: Pol δ–PCNA synthesizes a fresh 24-nt patch from the 3′-OH end
+    description: >
+      The excised oligonucleotide is degraded and RPA is displaced as PCNA recruits DNA polymerase
+      δ to the free 3′-OH at coordinate 26. The polymerase fills the 24-nt gap 5′→3′ using the
+      intact bottom strand as template.
+    keyEvents:
+      - The excised oligonucleotide is degraded and TFIIH departs
+      - RPA vacates the single-stranded template
+      - Pol δ–PCNA extends the top strand by 24 nucleotides across 26–50
+    references: [scharer-2013, marteijn-2014]
+    actions:
+      - { type: unbind, actor: tfiih, target: excised-oligo }
+      - { type: hide, actor: tfiih }
+      - { type: degrade, actor: excised-oligo }
+      - { type: vacate, actor: "rpa#1", target: dna }
+      - { type: vacate, actor: "rpa#2", target: dna }
+      - { type: hide, actor: "rpa#1" }
+      - { type: hide, actor: "rpa#2" }
+      - { type: recruit, actor: pol-delta, target: dna.cut-5p }
+      - { type: extend, target: dna.cut-5p, strand: top, length: 24, by: pol-delta }
+
+  - id: ligation
+    title: Nick ligation restores the intact duplex
+    summary: DNA ligase I seals the phosphodiester backbone
+    description: >
+      DNA polymerase δ dissociates and DNA ligase I seals the remaining nick at the 3′ boundary of
+      the newly synthesized repair patch, restoring an intact, error-free DNA duplex.
+    keyEvents:
+      - Pol δ–PCNA leaves the completed repair patch
+      - DNA ligase I seals the nick at coordinate 50
+      - Both strands of the DNA duplex are intact and base-paired
+    references: [scharer-2013, marteijn-2014]
+    actions:
+      - { type: unbind, actor: pol-delta, target: dna }
+      - { type: hide, actor: pol-delta }
+      - { type: recruit, actor: lig1, target: dna.cut-3p }
+      - { type: ligate, target: dna.cut-5p, by: lig1 }
+      - { type: ligate, target: dna.cut-3p, by: lig1 }
+
+references:
+  - id: sugasawa-1998
+    citation: Sugasawa et al. (1998) Mol Cell
+    pmid: "9734359"
+    doi: 10.1016/s1097-2765(00)80132-x
+  - id: scharer-2013
+    citation: Schärer (2013) Cold Spring Harb Perspect Biol
+    pmid: "24086042"
+    doi: 10.1101/cshperspect.a012609
+  - id: marteijn-2014
+    citation: Marteijn et al. (2014) Nat Rev Mol Cell Biol
+    pmid: "24954209"
+    doi: 10.1038/nrm3822

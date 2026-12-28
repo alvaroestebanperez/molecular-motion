@@ -61,6 +61,8 @@ export interface SceneNucleicAcid {
    */
   away?: Array<SceneStrandRange & {
     continues: [boolean, boolean]; joined?: [JoinedEnd | undefined, JoinedEnd | undefined];
+    /** True at an end bridged directly into a neighbouring paired flank by a pairing loop (ADR 0005). */
+    looped?: [boolean, boolean];
     /**
      * Only in a frame between two steps (ADR 0001): how far each end has come back to its own row, from 0,
      * an end beside the partner, to 1, the whole ramp of an end that `continues`. Absent in a settled step,
@@ -102,8 +104,20 @@ export interface ScenePairingSegment {
   unpaired: SceneStrandSpan[];
 }
 
+/**
+ * A continuous loop connecting two paired flanks across an excised interval (ADR 0005 D1):
+ * - `excisionOn: 'traveller'`: the travelling strand is excised between the two paired flanks, so it bridges directly across the host.
+ * - `excisionOn: 'host'`: the host is excised at the junction, so the intervening travelling nucleotides (`span`) bulge out as a loop.
+ */
+export interface ScenePairingLoop {
+  from: number;
+  to: number;
+  excisionOn: 'traveller' | 'host';
+  span?: SceneStrandSpan;
+}
+
 /** Every stretch between one pair of strands; `key` is the state's key, stable while the pairing grows. */
-export interface ScenePairing { key: string; segments: ScenePairingSegment[] }
+export interface ScenePairing { key: string; segments: ScenePairingSegment[]; loops?: ScenePairingLoop[] }
 
 /**
  * A membrane drawn by the scene. It comes from a compartment of kind `membrane`, never from an actor:
@@ -294,12 +308,20 @@ export interface SceneOptions {
   /** Actors to show out of focus because they appear later (computed by the caller from the timeline). */
   ghosts?: readonly string[];
   /**
+   * Assign distinct origin colours to secondary nucleic-acid molecules that do not declare an explicit
+   * `color` (ADR 0005 D2). Molecules with an explicit `color` always use it regardless of this flag.
+   */
+  originColors?: boolean;
+  /**
    * Lanes reserved across the whole mechanism (`mechanismReservation`), so bands and lanes are the same
    * in every step (ADR 0003 §4.2). Without it they are reserved from this snapshot alone: the scene is
    * right for its step, and the height of its bands may differ from another step's.
    */
   reservation?: LayoutReservation;
 }
+
+/** Harmonious secondary nucleic-acid origin colours used when `SceneOptions.originColors` is enabled. */
+export const NUCLEIC_ORIGIN_PALETTE = ['#2a9d8f', '#d97706', '#9333ea', '#0284c7', '#db2777'] as const;
 
 /** Helix geometry shared with the renderer: strand amplitude, wavelength and stroke widths. */
 export const HELIX = { amplitude: 30, wavelength: 196, tube: 12, backTube: 10 } as const;
@@ -445,10 +467,23 @@ export interface PairingGeometry {
   ends: Array<Point & { label: '5′' | '3′' }>;
   /** How many points at each end of `points` a ramp to the strand's own row takes up, whether or not one is drawn there. */
   rampPoints: number;
+  /** Origin colour of the travelling nucleic acid, when one is set (ADR 0005 D2). */
+  color?: string;
 }
 
-/** Joins: how far a stretch on its own row stops before a boundary a join claims, in px (ADR 0004 §5.4). */
-export const JOIN = { inset: 14 } as const;
+export interface PairingLoopGeometry {
+  /** Centre line of the continuous loop bridging the two paired flanks. */
+  points: Point[];
+  /** Newly synthesised stretches along the loop, if any. */
+  nascent: Point[][];
+  /** Direction the loop bows away from the host strand (`-1` up, `1` down). */
+  side: -1 | 1;
+  /** Origin colour of the travelling nucleic acid, when one is set (ADR 0005 D2). */
+  color?: string;
+}
+
+/** Joins: how far a stretch on its own row stops before a boundary a join claims, and cluster routing parameters (ADR 0004 §5.4, ADR 0005 D3). */
+export const JOIN = { inset: 14, clusterProximity: 36, laneSpread: 26 } as const;
 
 /**
  * Geometry of one stretch of pairing (RFC 0006 §10), from strand state and coordinates alone. The
@@ -478,16 +513,20 @@ export function pairingGeometry(
   const reach = ownReach(traveller.from, traveller.to);
   const ramp = Math.min(PAIRING.ramp, reach * .4);
   const stretch = own.away?.find(range => range.strand === traveller.strand && range.from === traveller.from && range.to === traveller.to);
-  // An end that a join continues has no ramp to its own row: the ramp would be a second continuation of
-  // that end, towards a nucleotide it is no longer bonded to (ADR 0004 §5.3). A link takes it from there.
+  // An end that a join or a pairing loop continues has no ramp to its own row: the ramp would be a
+  // second continuation of that end (ADR 0004 §5.3, ADR 0005 D1).
   const joined = ramps === 'continuation' ? stretch?.joined : undefined;
-  const continues = { from: (stretch?.continues[0] ?? false) && !joined?.[0], to: (stretch?.continues[1] ?? false) && !joined?.[1] };
+  const looped = stretch?.looped;
+  const continues = {
+    from: (stretch?.continues[0] ?? false) && !joined?.[0] && !looped?.[0],
+    to: (stretch?.continues[1] ?? false) && !joined?.[1] && !looped?.[1],
+  };
   // How much of each end's ramp to its own row is there: all of it or none in a settled step, and a share
   // in between while an end is on its way from one to the other (`returns`). The points are linear in it,
   // so an end moves in a straight line between its two settled places, as a travelling stretch does.
   const back = {
-    from: joined?.[0] ? 0 : stretch?.returns?.[0] ?? (continues.from ? 1 : 0),
-    to: joined?.[1] ? 0 : stretch?.returns?.[1] ?? (continues.to ? 1 : 0),
+    from: joined?.[0] || looped?.[0] ? 0 : stretch?.returns?.[0] ?? (continues.from ? 1 : 0),
+    to: joined?.[1] || looped?.[1] ? 0 : stretch?.returns?.[1] ?? (continues.to ? 1 : 0),
   };
   // Beside the partner the strand keeps one level: it does not follow the partner's own easing at the
   // edges of its bubble, so a free end stays straight and clearly inside.
@@ -530,14 +569,115 @@ export function pairingGeometry(
     const length = Math.hypot(tip.x - inner.x, tip.y - inner.y) || 1;
     return { x: tip.x - (tip.x - inner.x) / length * 26, y: tip.y - side * 18, label };
   };
-  // An end that a join continues is an end only while that bond is broken (ADR 0004 §5.7).
-  const free = (index: 0 | 1) => !(index ? continues.to : continues.from) && (!joined?.[index] || joined[index]!.exposed);
+  // An end that a join or pairing loop continues is an end only while a joined bond is broken (ADR 0004 §5.7, ADR 0005 D1).
+  const free = (index: 0 | 1) => !(index ? continues.to : continues.from) && !looped?.[index] && (!joined?.[index] || joined[index]!.exposed);
   const ends = own.polarity ? [
     ...(free(0) ? [end(points[0]!, points[1]!, labels.from)] : []),
     ...(free(1) ? [end(points.at(-1)!, points.at(-2)!, labels.to)] : []),
   ] : [];
   const steps = points.length - 1;
-  return { points, rungs, nascent, ends, rampPoints: reach > 0 ? Math.min(steps, Math.ceil(steps * ramp / reach)) : 0 };
+  return { points, rungs, nascent, ends, rampPoints: reach > 0 ? Math.min(steps, Math.ceil(steps * ramp / reach)) : 0, ...(own.color && { color: own.color }) };
+}
+
+/**
+ * Detect continuous pairing loops across excised intervals within one strand-pair group (ADR 0005 D1).
+ * Purely derived from resolved pairing segments and excised stretches.
+ */
+export function detectPairingLoops(
+  acids: readonly SceneNucleicAcid[],
+  segments: ReadonlyArray<Pick<ScenePairingSegment, 'traveller' | 'host'>>,
+): ScenePairingLoop[] {
+  const NEAR = 1e-3;
+  const loops: ScenePairingLoop[] = [];
+  for (let index = 0; index + 1 < segments.length; index += 1) {
+    const left = segments[index]!;
+    const right = segments[index + 1]!;
+    if (left.traveller.acid !== right.traveller.acid || left.traveller.strand !== right.traveller.strand
+      || left.host.acid !== right.host.acid || left.host.strand !== right.host.strand) continue;
+    const own = acids.find(item => item.id === left.traveller.acid);
+    const other = acids.find(item => item.id === left.host.acid);
+    if (!own || !other) continue;
+    const joinedHere = (at: number) => (own.joined ?? []).some(item => item.strand === left.traveller.strand && Math.abs(item.at - at) < NEAR);
+    if (joinedHere(left.traveller.to) || joinedHere(right.traveller.from)) continue;
+    const travellerExcised = (own.excised ?? []).find(stretch => (stretch.share ?? 0) < 1 - NEAR
+      && Math.abs(stretch.from - left.traveller.to) < NEAR && Math.abs(stretch.to - right.traveller.from) < NEAR);
+    if (travellerExcised) {
+      loops.push({ from: index, to: index + 1, excisionOn: 'traveller' });
+      continue;
+    }
+    if (right.traveller.from <= left.traveller.to + NEAR) continue;
+    const mirrored = left.traveller.strand === left.host.strand;
+    const [hostFrom, hostTo] = mirrored ? [right.host.to, left.host.from] : [left.host.to, right.host.from];
+    const hostExcised = (other.excised ?? []).find(stretch => (stretch.share ?? 0) < 1 - NEAR
+      && Math.abs(stretch.from - hostFrom) < NEAR && Math.abs(stretch.to - hostTo) < NEAR);
+    if (!hostExcised) continue;
+    const span: SceneStrandSpan = { acid: own.id, strand: left.traveller.strand, from: left.traveller.to, to: right.traveller.from };
+    const missingBetween = (own.missing ?? []).some(range => range.strand === span.strand && range.from < span.to - NEAR && range.to > span.from + NEAR);
+    const excisedBetween = (own.excised ?? []).some(range => range.from < span.to - NEAR && range.to > span.from + NEAR);
+    const joinedBetween = (own.joined ?? []).some(item => item.strand === span.strand && item.at > span.from + NEAR && item.at < span.to - NEAR);
+    if (missingBetween || excisedBetween || joinedBetween) continue;
+    loops.push({ from: index, to: index + 1, excisionOn: 'host', span });
+  }
+  return loops;
+}
+
+/**
+ * Geometry of a continuous pairing loop bridging two flanks paired across an excised interval (ADR 0005 D1).
+ * Shared by SVG and Three.js renderers.
+ */
+export function pairingLoopGeometry(
+  scene: Pick<SvgScene, 'width' | 'nucleicAcids'>,
+  segments: ReadonlyArray<Pick<ScenePairingSegment, 'traveller' | 'host'> & { travel?: number }>,
+  loop: ScenePairingLoop,
+): PairingLoopGeometry | undefined {
+  const left = segments[loop.from];
+  const right = segments[loop.to];
+  if (!left || !right) return undefined;
+  const [leftGeo, rightGeo] = [pairingGeometry(scene, left, left.travel ?? 1), pairingGeometry(scene, right, right.travel ?? 1)];
+  if (!leftGeo?.points.length || !rightGeo?.points.length) return undefined;
+  const own = scene.nucleicAcids.find(item => item.id === left.traveller.acid);
+  const p0 = leftGeo.points.at(-1)!;
+  const p1 = rightGeo.points[0]!;
+  const partner = strandIndex(left.host.strand);
+  const side = (partner === 0 ? 1 : -1) as -1 | 1;
+  const travel = Math.min(left.travel ?? 1, right.travel ?? 1);
+  const cubic = (a: Point, b: Point, c: Point, d: Point, steps: number): Point[] => Array.from({ length: steps + 1 }, (_, index) => {
+    const t = index / steps; const u = 1 - t;
+    return {
+      x: u ** 3 * a.x + 3 * u * u * t * b.x + 3 * u * t * t * c.x + t ** 3 * d.x,
+      y: u ** 3 * a.y + 3 * u * u * t * b.y + 3 * u * t * t * c.y + t ** 3 * d.y,
+    };
+  });
+  let points: Point[];
+  if (loop.excisionOn === 'traveller') {
+    const dist = Math.hypot(p1.x - p0.x, p1.y - p0.y);
+    const arch = Math.min(34, Math.max(14, dist * .22)) * travel;
+    const c1 = { x: p0.x + (p1.x - p0.x) * .25, y: p0.y + side * arch };
+    const c2 = { x: p0.x + (p1.x - p0.x) * .75, y: p1.y + side * arch };
+    points = cubic(p0, c1, c2, p1, Math.max(12, Math.ceil(dist / 6)));
+  } else {
+    const spanNt = loop.span ? loop.span.to - loop.span.from : 12;
+    const height = Math.min(64, Math.max(28, spanNt * 2.6)) * travel;
+    const spread = Math.min(44, Math.max(18, spanNt * 1.7)) * travel;
+    const mx = (p0.x + p1.x) / 2; const my = (p0.y + p1.y) / 2;
+    const apex = { x: mx, y: my + side * height };
+    const first = cubic(p0, { x: p0.x - spread * .85, y: p0.y + side * height * .25 }, { x: mx - spread * .9, y: apex.y }, apex, 12);
+    const second = cubic(apex, { x: mx + spread * .9, y: apex.y }, { x: p1.x + spread * .85, y: p1.y + side * height * .25 }, p1, 12);
+    points = [...first, ...second.slice(1)];
+  }
+  const nascent: Point[][] = [];
+  if (loop.span && own?.nascent?.length) {
+    const total = loop.span.to - loop.span.from;
+    for (const range of own.nascent) {
+      if (range.strand !== loop.span.strand || range.from >= loop.span.to || range.to <= loop.span.from) continue;
+      const u0 = Math.max(0, (range.from - loop.span.from) / total);
+      const u1 = Math.min(1, (range.to - loop.span.from) / total);
+      const i0 = Math.floor(u0 * (points.length - 1));
+      const i1 = Math.ceil(u1 * (points.length - 1));
+      if (i1 > i0) nascent.push(points.slice(i0, i1 + 1));
+    }
+  }
+  return { points, nascent, side, ...(own?.color && { color: own.color }) };
 }
 
 /**
@@ -547,20 +687,45 @@ export function pairingGeometry(
  * that is still unsealed (`synthesisNickOpen`): only then is the 3′ end of a new stretch a free end.
  * Read from strand ranges and the molecule's own sites only, so it serves frames as well as steps.
  */
-export function markAway(acids: SceneNucleicAcid[], travellers: readonly SceneStrandSpan[], width: number): void {
+export function markAway(
+  acids: SceneNucleicAcid[],
+  travellers: readonly SceneStrandSpan[],
+  width: number,
+  pairings: ReadonlyArray<{ segments: ReadonlyArray<Pick<ScenePairingSegment, 'traveller'>>; loops?: readonly ScenePairingLoop[] }> = [],
+): void {
   const NEAR = 1e-3;
   for (const acid of acids) delete acid.away;
-  for (const traveller of travellers) {
+  const loopedEnds = new Map<string, [boolean, boolean]>();
+  const loopSpans: SceneStrandSpan[] = [];
+  const spanId = (span: SceneStrandSpan) => `${span.acid}.${span.strand}:${span.from}:${span.to}`;
+  for (const pairing of pairings) {
+    for (const loop of pairing.loops ?? []) {
+      const left = pairing.segments[loop.from]?.traveller;
+      const right = pairing.segments[loop.to]?.traveller;
+      if (left) {
+        const current = loopedEnds.get(spanId(left)) ?? [false, false];
+        loopedEnds.set(spanId(left), [current[0], true]);
+      }
+      if (right) {
+        const current = loopedEnds.get(spanId(right)) ?? [false, false];
+        loopedEnds.set(spanId(right), [true, current[1]]);
+      }
+      if (loop.span) loopSpans.push(loop.span);
+    }
+  }
+  const allTravellers = [...travellers, ...loopSpans];
+  for (const traveller of allTravellers) {
     const acid = acids.find(item => item.id === traveller.acid);
     if (!acid) continue;
+    const isLoopSpan = loopSpans.includes(traveller);
     const length = acid.length ?? 100;
     const scale = width / length;
     const map = acid.excised && coordinateMapOf(acid, width);
     const on = (list: readonly { strand: StrandId; from: number; to: number }[] | undefined, at: number) =>
       (list ?? []).some(range => range.strand === traveller.strand && range.from <= at && at < range.to);
-    const others = travellers.filter(other => other.acid === traveller.acid);
+    const others = allTravellers.filter(other => other.acid === traveller.acid);
     const top = traveller.strand === 'top';
-    const goesOn = (inside: number, outside: number, threePrime: boolean) => outside >= 0 && outside < length
+    const goesOn = (inside: number, outside: number, threePrime: boolean) => !isLoopSpan && outside >= 0 && outside < length
       && !on(acid.missing, outside) && !on(others, outside)
       && !(threePrime && on(acid.nascent, inside) && !on(acid.nascent, outside) && synthesisNickOpen(acid, traveller.strand, (inside + outside) / 2));
     // Where a join claims the boundary, the strand is continued by a link (ADR 0004 §5.3). The range's lower
@@ -569,11 +734,13 @@ export function markAway(acids: SceneNucleicAcid[], travellers: readonly SceneSt
       const boundary = acid.joined?.find(item => item.strand === traveller.strand && Math.abs(item.at - at) < NEAR);
       return boundary && { share: boundary.share ?? 1, exposed: boundary.exposed[side] };
     };
-    const joined: [JoinedEnd | undefined, JoinedEnd | undefined] = [claimed(traveller.from, 1), claimed(traveller.to, 0)];
+    const joined: [JoinedEnd | undefined, JoinedEnd | undefined] = isLoopSpan ? [undefined, undefined] : [claimed(traveller.from, 1), claimed(traveller.to, 0)];
+    const looped: [boolean, boolean] | undefined = isLoopSpan ? [true, true] : loopedEnds.get(spanId(traveller));
     acid.away = [...acid.away ?? [], {
       strand: traveller.strand, from: traveller.from, to: traveller.to, x0: map ? map.place(traveller.from) : traveller.from * scale, x1: map ? map.place(traveller.to) : traveller.to * scale,
       continues: [goesOn(traveller.from + NEAR, traveller.from - NEAR, !top), goesOn(traveller.to - NEAR, traveller.to + NEAR, top)],
       ...((joined[0] || joined[1]) && { joined }),
+      ...(looped && { looped }),
     }];
   }
 }
@@ -581,10 +748,11 @@ export function markAway(acids: SceneNucleicAcid[], travellers: readonly SceneSt
 const samePoint = (a: StrandPoint, b: StrandPoint) => a.acid === b.acid && a.strand === b.strand && a.at === b.at;
 
 /**
- * Record on each molecule the boundaries its joins claim (ADR 0004 §5.4), from the joins alone, so it
- * serves frames as well as steps. A boundary has two nucleotides, each in one bond: on `top` the lower
- * one is the source of the join that leaves the boundary and the higher one the destination of the join
- * that arrives at it; on `bottom` the other way round (RFC 0008 §4.1).
+ * Record on each molecule the boundaries its joins claim (ADR 0004 §5.4, ADR 0005 D4), from the joins
+ * alone, so it serves frames as well as steps. A boundary has two nucleotides, each in one bond: on
+ * `top` the lower one is the source of the join that leaves the boundary and the higher one the
+ * destination of the join that arrives at it; on `bottom` the other way round (RFC 0008 §4.1).
+ * A side is exposed when its join is either absent (an asymmetric flap end) or broken.
  */
 export function markJoined(acids: SceneNucleicAcid[], joins: readonly SceneJoin[], width: number): void {
   for (const acid of acids) {
@@ -599,7 +767,8 @@ export function markJoined(acids: SceneNucleicAcid[], joins: readonly SceneJoin[
       const [lower, higher] = point.strand === 'top' ? [leaving, arriving] : [arriving, leaving];
       const share = Math.max(leaving?.share ?? (leaving ? 1 : 0), arriving?.share ?? (arriving ? 1 : 0));
       return {
-        strand: point.strand, at: point.at, x: map.place(point.at), exposed: [Boolean(lower?.broken), Boolean(higher?.broken)] as [boolean, boolean],
+        strand: point.strand, at: point.at, x: map.place(point.at),
+        exposed: [!lower || Boolean(lower.broken), !higher || Boolean(higher.broken)] as [boolean, boolean],
         ...(share < 1 && { share }),
       };
     }).sort((a, b) => (a.strand === b.strand ? a.at - b.at : a.strand === 'top' ? -1 : 1));
@@ -611,20 +780,23 @@ export interface JoinGeometry {
   from: Point; to: Point;
   /** Control points of the curve between them: each leaves its stretch along the stretch's own direction. */
   controls: [Point, Point];
+  /** Origin colour of the source nucleic acid, when set (ADR 0005 D2). */
+  fromColor?: string;
+  /** Origin colour of the destination nucleic acid, when set (ADR 0005 D2). */
+  toColor?: string;
+  /** Centred routing lane when multiple joins cluster in proximity (ADR 0005 D3). */
+  lane?: number;
 }
 
-/**
- * Geometry of the link that draws a join (ADR 0004 §5.1–5.2). Each end is where its own material is
- * drawn: on its molecule's row, through that molecule's coordinate map and stopped short of the
- * boundary; or, for a stretch drawn beside a pairing partner, at the end of that displaced stretch.
- * Nothing here knows what the join is for.
- */
-export function joinGeometry(
+const joinKeyOf = (join: Pick<SceneJoin, 'from' | 'to'> & { key?: string }) =>
+  join.key ?? `${join.from.acid}.${join.from.strand}@${join.from.at}>${join.to.acid}.${join.to.strand}@${join.to.at}`;
+
+function baseJoinGeometry(
   scene: Pick<SvgScene, 'width' | 'nucleicAcids'> & { pairings: ReadonlyArray<{ segments: ReadonlyArray<Pick<ScenePairingSegment, 'traveller' | 'host'> & { travel?: number }> }> },
   join: Pick<SceneJoin, 'from' | 'to'>,
 ): JoinGeometry | undefined {
   const { width } = scene;
-  const end = (point: StrandPoint, role: 'source' | 'destination'): { at: Point; out: Point } | undefined => {
+  const end = (point: StrandPoint, role: 'source' | 'destination'): { at: Point; out: Point; color?: string } | undefined => {
     const acid = scene.nucleicAcids.find(item => item.id === point.acid);
     if (!acid) return undefined;
     // The source is the nucleotide on the 5′ side of its boundary, the destination the one on the 3′ side.
@@ -638,10 +810,10 @@ export function joinGeometry(
       if (!points || points.length < 2) return undefined;
       const [tip, inner] = lowerSide ? [points.at(-1)!, points.at(-2)!] : [points[0]!, points[1]!];
       const length = Math.hypot(tip.x - inner.x, tip.y - inner.y) || 1;
-      return { at: tip, out: { x: (tip.x - inner.x) / length, y: (tip.y - inner.y) / length } };
+      return { at: tip, out: { x: (tip.x - inner.x) / length, y: (tip.y - inner.y) / length }, ...(acid.color && { color: acid.color }) };
     }
     const x = coordinateMapOf(acid, width).place(point.at) + (lowerSide ? -JOIN.inset : JOIN.inset);
-    return { at: { x, y: helixY(acid, strandIndex(point.strand), x, width) }, out: { x: lowerSide ? 1 : -1, y: 0 } };
+    return { at: { x, y: helixY(acid, strandIndex(point.strand), x, width) }, out: { x: lowerSide ? 1 : -1, y: 0 }, ...(acid.color && { color: acid.color }) };
   };
   const [from, to] = [end(join.from, 'source'), end(join.to, 'destination')];
   if (!from || !to) return undefined;
@@ -650,6 +822,87 @@ export function joinGeometry(
   return {
     from: from.at, to: to.at,
     controls: [{ x: from.at.x + from.out.x * reach, y: from.at.y + from.out.y * reach }, { x: to.at.x + to.out.x * reach, y: to.at.y + to.out.y * reach }],
+    ...(from.color && { fromColor: from.color }),
+    ...(to.color && { toColor: to.color }),
+  };
+}
+
+/**
+ * Geometry of the link that draws a join (ADR 0004 §5.1–5.2, ADR 0005 D2–D3). Each end is where its
+ * own material is drawn: on its molecule's row, through that molecule's coordinate map and stopped
+ * short of the boundary; or, for a stretch drawn beside a pairing partner, at the end of that displaced
+ * stretch. When multiple unbroken joins share proximity or cross an intermediate nucleic-acid row,
+ * control points receive deterministic separation and curvature so links never overlap on one curve.
+ */
+export function joinGeometry(
+  scene: Pick<SvgScene, 'width' | 'nucleicAcids' | 'joins'> & { pairings: ReadonlyArray<{ segments: ReadonlyArray<Pick<ScenePairingSegment, 'traveller' | 'host'> & { travel?: number }> }> },
+  join: Pick<SceneJoin, 'from' | 'to'> & { key?: string },
+): JoinGeometry | undefined {
+  const base = baseJoinGeometry(scene, join);
+  if (!base) return undefined;
+  const mid = { x: (base.from.x + base.to.x) / 2, y: (base.from.y + base.to.y) / 2 };
+  const [minY, maxY] = [Math.min(base.from.y, base.to.y), Math.max(base.from.y, base.to.y)];
+  const crossedRows = scene.nucleicAcids.filter(acid => acid.id !== join.from.acid && acid.id !== join.to.acid
+    && acid.y > minY + HELIX.amplitude && acid.y < maxY - HELIX.amplitude).length;
+
+  let lane = 0;
+  const active = (scene.joins ?? []).filter(item => !item.broken);
+  if (active.length > 1) {
+    const key = joinKeyOf(join);
+    const items = active.flatMap(item => {
+      const geo = baseJoinGeometry(scene, item);
+      if (!geo) return [];
+      return [{
+        key: joinKeyOf(item),
+        mid: { x: (geo.from.x + geo.to.x) / 2, y: (geo.from.y + geo.to.y) / 2 },
+        y0: Math.min(geo.from.y, geo.to.y), y1: Math.max(geo.from.y, geo.to.y),
+      }];
+    });
+    const sharesCorridor = (a: typeof items[number], b: typeof items[number]) => {
+      if (Math.hypot(a.mid.x - b.mid.x, a.mid.y - b.mid.y) <= JOIN.clusterProximity) return true;
+      const yOverlap = Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0);
+      const maxSpan = Math.max(a.y1 - a.y0, b.y1 - b.y0);
+      return Math.abs(a.mid.x - b.mid.x) <= 28 && maxSpan > 0 && yOverlap > Math.max(24, maxSpan * .45);
+    };
+    const seed = items.find(item => item.key === key);
+    if (seed) {
+      // Connected component of joins whose midpoints are nearby or whose corridors overlap vertically.
+      const cluster = new Set<string>([seed.key]);
+      const queue = [seed];
+      while (queue.length) {
+        const current = queue.shift()!;
+        for (const candidate of items) {
+          if (cluster.has(candidate.key)) continue;
+          if (sharesCorridor(current, candidate)) {
+            cluster.add(candidate.key);
+            queue.push(candidate);
+          }
+        }
+      }
+      if (cluster.size > 1) {
+        const ordered = [...cluster].sort();
+        lane = ordered.indexOf(key) - (ordered.length - 1) / 2;
+      }
+    }
+  }
+
+  if (lane === 0 && crossedRows === 0) return base;
+
+  // Canonical chord direction (small y → large y, ties small x → large x) so antiparallel crossing joins fan apart cleanly.
+  const flip = base.to.y < base.from.y || (Math.abs(base.to.y - base.from.y) < 1 && base.to.x < base.from.x);
+  const [ax, ay, bx, by] = flip ? [base.to.x, base.to.y, base.from.x, base.from.y] : [base.from.x, base.from.y, base.to.x, base.to.y];
+  const chord = Math.hypot(bx - ax, by - ay) || 1;
+  const [nx, ny] = [(by - ay) / chord, -(bx - ax) / chord];
+  const spread = Math.min(JOIN.laneSpread, Math.max(12, chord * .24));
+  const laneOffset = lane * spread;
+  const rowBow = crossedRows > 0 ? (mid.x < scene.width / 2 ? -1 : 1) * (24 + crossedRows * 14) : 0;
+  return {
+    ...base,
+    controls: [
+      { x: base.controls[0].x + nx * laneOffset + rowBow, y: base.controls[0].y + ny * laneOffset },
+      { x: base.controls[1].x + nx * laneOffset + rowBow, y: base.controls[1].y + ny * laneOffset },
+    ],
+    ...(lane !== 0 && { lane }),
   };
 }
 
@@ -1071,11 +1324,13 @@ export function buildSvgScene(snapshot: MechanismSnapshot, options: SceneOptions
     // A single-stranded molecule (the default for RNA) has no bottom strand at all: it is drawn as one
     // relaxed strand through the same strand-state path as resected DNA, never as a duplex.
     const single = nucleicForm(definition) === 'single';
+    const originColor = definition.color ?? (options.originColors && acidViews.length > 1 && index > 0
+      ? NUCLEIC_ORIGIN_PALETTE[(index - 1) % NUCLEIC_ORIGIN_PALETTE.length] : undefined);
     return {
       id: definition.id,
       type: definition.type as 'dna' | 'rna',
       label: definition.label ?? definition.id,
-      ...(definition.color && { color: definition.color }),
+      ...(originColor && { color: originColor }),
       ...(resolved && { compartment: resolved }),
       y,
       sites: (definition.sites ?? []).flatMap((site): SceneSite[] => {
@@ -1152,9 +1407,11 @@ export function buildSvgScene(snapshot: MechanismSnapshot, options: SceneOptions
         };
       });
     });
-    return segments.length ? [{ key, segments }] : [];
+    if (!segments.length) return [];
+    const loops = detectPairingLoops(nucleicAcids, segments);
+    return [{ key, segments, ...(loops.length && { loops }) }];
   });
-  markAway(nucleicAcids, pairings.flatMap(pairing => pairing.segments.map(segment => segment.traveller)), width);
+  markAway(nucleicAcids, pairings.flatMap(pairing => pairing.segments.map(segment => segment.traveller)), width, pairings);
   /** Where a strand stretch is drawn when it travels to another molecule: the point at coordinate `p`. */
   const travelling = (acid: string, strand: SiteStrand | undefined, p: number): Point | undefined => {
     for (const segment of pairings.flatMap(pairing => pairing.segments)) {

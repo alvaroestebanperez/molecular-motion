@@ -73,7 +73,7 @@ export function compileMechanism(input: unknown, options: CompileOptions = {}): 
       }
       const changes = diff(state, draft);
       state = draft;
-      const subject = (spec.actor ?? spec.product ?? spec.target) as string | undefined;
+      const subject = (spec.actor ?? spec.product ?? spec.target ?? spec.from) as string | undefined;
       timeline.push({
         path,
         type: authored.type,

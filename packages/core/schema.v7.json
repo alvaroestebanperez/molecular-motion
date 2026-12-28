@@ -1,0 +1,2038 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://molecular-motion.alvaroesteban.dev/schema/v7.json",
+  "title": "Molecular Motion mechanism",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "mechanism",
+    "actors",
+    "steps"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": 7
+    },
+    "mechanism": {
+      "type": "object",
+      "required": [
+        "id",
+        "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string"
+        },
+        "references": {
+          "$ref": "#/$defs/referenceIds"
+        }
+      }
+    },
+    "references": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/reference"
+      }
+    },
+    "compartments": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/compartment"
+      }
+    },
+    "actors": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/actor"
+      }
+    },
+    "alignments": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/alignment"
+      },
+      "description": "Ranges of nucleic acids whose strands may pair (RFC 0006). A declared correspondence, never state."
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/step"
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "instance": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*(#[1-9][0-9]*)?$",
+      "description": "An actor id, or one of its copies: rad51#3."
+    },
+    "referenceIds": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "reference": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "pmid"
+          ]
+        },
+        {
+          "required": [
+            "doi"
+          ]
+        },
+        {
+          "required": [
+            "reactome"
+          ]
+        },
+        {
+          "required": [
+            "url"
+          ]
+        }
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "citation": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Human-readable short citation, e.g. \"Ray Chaudhuri & Nussenzweig (2017) Nat Rev Mol Cell Biol\"."
+        },
+        "pmid": {
+          "type": "string",
+          "pattern": "^\\d{1,9}$"
+        },
+        "doi": {
+          "type": "string",
+          "pattern": "^10\\.\\d{4,9}/\\S+$"
+        },
+        "reactome": {
+          "type": "string",
+          "pattern": "^R-[A-Z]{3}-\\d+(\\.\\d+)?$"
+        },
+        "url": {
+          "type": "string",
+          "format": "uri"
+        }
+      }
+    },
+    "point": {
+      "type": "object",
+      "required": [
+        "x",
+        "y"
+      ],
+      "properties": {
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        }
+      },
+      "additionalProperties": false
+    },
+    "compartment": {
+      "oneOf": [
+        {
+          "type": "string",
+          "description": "A standard compartment id."
+        },
+        {
+          "type": "object",
+          "required": [
+            "id"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "$ref": "#/$defs/id"
+            },
+            "kind": {
+              "enum": [
+                "extracellular",
+                "membrane",
+                "cytoplasm",
+                "nucleus",
+                "er",
+                "golgi",
+                "mitochondrion",
+                "endosome",
+                "generic"
+              ]
+            },
+            "label": {
+              "type": "string"
+            },
+            "parent": {
+              "$ref": "#/$defs/id"
+            }
+          }
+        }
+      ]
+    },
+    "site": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "type": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "at": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Nucleic acids: interbase coordinate, 0 … length. A nucleotide-level site at n is the nucleotide [n, n + 1)."
+        },
+        "span": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "integer",
+              "minimum": 1
+            }
+          ],
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "Nucleic acids: interbase interval [from, to)."
+        },
+        "strand": {
+          "enum": [
+            "top",
+            "bottom",
+            "both"
+          ],
+          "description": "Nucleic acids: strand the site lies on; top runs 5′→3′ with increasing coordinate."
+        },
+        "position": {
+          "$ref": "#/$defs/point",
+          "description": "Layout override only; never a coordinate."
+        }
+      },
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "at",
+              "span"
+            ]
+          },
+          {
+            "required": [
+              "at",
+              "position"
+            ]
+          },
+          {
+            "required": [
+              "span",
+              "position"
+            ]
+          }
+        ]
+      }
+    },
+    "nucleic": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "dna/rna actors only: biological geometry (RFC 0004).",
+      "properties": {
+        "length": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Nucleotides or base pairs. Defaults to 100."
+        },
+        "form": {
+          "enum": [
+            "duplex",
+            "single"
+          ],
+          "description": "Defaults to duplex for dna and single for rna."
+        },
+        "strands": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "top": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string"
+                }
+              }
+            },
+            "bottom": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "label": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "interval": {
+      "type": "object",
+      "required": [
+        "from",
+        "to"
+      ],
+      "additionalProperties": false,
+      "description": "Interbase interval [from, to).",
+      "properties": {
+        "from": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "to": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "strandRange": {
+      "type": "object",
+      "required": [
+        "strand",
+        "from",
+        "to"
+      ],
+      "additionalProperties": false,
+      "description": "Nucleotides of one strand, as an interbase interval [from, to).",
+      "properties": {
+        "strand": {
+          "enum": [
+            "top",
+            "bottom"
+          ]
+        },
+        "from": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "to": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "nucleicState": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "dna/rna actors only: the strand state the molecule begins with (RFC 0007). State, not an event: nothing is narrated.",
+      "properties": {
+        "missing": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/strandRange"
+          },
+          "description": "Nucleotides absent from a strand: a gap, which extend may fill."
+        },
+        "nascent": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/strandRange"
+          },
+          "description": "Nucleotides marked as newly made."
+        },
+        "open": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/interval"
+          },
+          "description": "Duplex only: regions where both strands are present but unpaired."
+        },
+        "excised": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/interval"
+          },
+          "description": "Internal intervals removed from the molecule; the nucleotides either side of each are covalent neighbours."
+        }
+      }
+    },
+    "alignmentSide": {
+      "type": "object",
+      "required": [
+        "acid",
+        "span"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "acid": {
+          "$ref": "#/$defs/id"
+        },
+        "span": {
+          "$ref": "#/$defs/range"
+        }
+      }
+    },
+    "range": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "integer",
+          "minimum": 0
+        },
+        {
+          "type": "integer",
+          "minimum": 1
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2,
+      "description": "Interbase interval [from, to)."
+    },
+    "alignment": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false,
+      "oneOf": [
+        {
+          "required": [
+            "between",
+            "range"
+          ]
+        },
+        {
+          "required": [
+            "a",
+            "b"
+          ]
+        }
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "between": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 2,
+          "maxItems": 2,
+          "description": "Two nucleic acids aligned over the same range."
+        },
+        "range": {
+          "$ref": "#/$defs/range"
+        },
+        "a": {
+          "$ref": "#/$defs/alignmentSide"
+        },
+        "b": {
+          "$ref": "#/$defs/alignmentSide"
+        },
+        "orientation": {
+          "enum": [
+            "same",
+            "opposite"
+          ],
+          "description": "same (default): a strand may pair with the other molecule's opposite strand, position for position. opposite: with the strand of the same name, mirrored."
+        }
+      }
+    },
+    "actor": {
+      "type": "object",
+      "required": [
+        "id",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "type": {
+          "enum": [
+            "dna",
+            "rna",
+            "protein",
+            "molecule",
+            "complex"
+          ]
+        },
+        "label": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "color": {
+          "type": "string"
+        },
+        "position": {
+          "$ref": "#/$defs/point"
+        },
+        "sites": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/site"
+          }
+        },
+        "nucleic": {
+          "$ref": "#/$defs/nucleic"
+        },
+        "interfaces": {
+          "type": "array",
+          "description": "Binding interfaces; valence (default 1) caps simultaneous partners per instance.",
+          "items": {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "valence": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        },
+        "footprint": {
+          "type": "object",
+          "required": [
+            "length"
+          ],
+          "additionalProperties": false,
+          "description": "Nucleotides one copy covers when it occupies a nucleic acid, and the form the covered strands must have.",
+          "properties": {
+            "length": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "form": {
+              "enum": [
+                "single",
+                "duplex",
+                "any"
+              ]
+            }
+          }
+        },
+        "copies": {
+          "type": "integer",
+          "minimum": 2,
+          "description": "Number of copies; compiles to instances id#1 … id#n, each with its own state. Not allowed on dna/rna."
+        },
+        "compartment": {
+          "$ref": "#/$defs/id"
+        },
+        "molecule": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "description": "Molecule actors only: key of the small-molecule vocabulary naming its structure, e.g. atp or nad-plus."
+        },
+        "initial": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "present": {
+              "type": "boolean"
+            },
+            "visible": {
+              "type": "boolean"
+            },
+            "activity": {
+              "enum": [
+                "active",
+                "inactive",
+                "inhibited"
+              ]
+            },
+            "nucleic": {
+              "$ref": "#/$defs/nucleicState"
+            }
+          }
+        }
+      }
+    },
+    "step": {
+      "type": "object",
+      "required": [
+        "id",
+        "title",
+        "actions"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "description": {
+          "type": "string"
+        },
+        "keyEvents": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "references": {
+          "$ref": "#/$defs/referenceIds"
+        },
+        "duration": {
+          "type": "number",
+          "minimum": 0
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/node"
+          }
+        }
+      }
+    },
+    "node": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/action"
+        },
+        {
+          "type": "object",
+          "required": [
+            "sequence"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "sequence": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/node"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "parallel"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "parallel": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/node"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "action": {
+      "oneOf": [
+        {
+          "type": "object",
+          "description": "Bind an instance to another instance (an interaction) or rest it on a nucleic acid (an occupancy).",
+          "required": [
+            "type",
+            "actor",
+            "target"
+          ],
+          "properties": {
+            "type": {
+              "const": "bind"
+            },
+            "duration": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Duration in milliseconds (presentation only)."
+            },
+            "by": {
+              "$ref": "#/$defs/instance",
+              "description": "Causal agent: enzyme, ligand, drug, or sensor."
+            },
+            "actor": {
+              "$ref": "#/$defs/instance"
+            },
+            "target": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(#[1-9][0-9]*)?(\\.[a-z][a-z0-9-]*)?$"
+            },
+            "interface": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Interface of the actor used for this binding. Without one the binding is the anonymous legacy attachment, replaced by the next anonymous bind."
+            },
+            "targetInterface": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Interface of the target used for this binding."
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Release bindings of an instance: its anonymous attachment, or those to a given target or through a given interface.",
+          "required": [
+            "type",
+            "actor"
+          ],
+          "properties": {
+            "type": {
+              "const": "unbind"
+            },
+            "duration": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Duration in milliseconds (presentation only)."
+            },
+            "by": {
+              "$ref": "#/$defs/instance",
+              "description": "Causal agent: enzyme, ligand, drug, or sensor."
+            },
+            "actor": {
+              "$ref": "#/$defs/instance"
+            },
+            "target": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(#[1-9][0-9]*)?(\\.[a-z][a-z0-9-]*)?$",
+              "description": "Release only bindings to this instance, site or nucleic acid."
+            },
+            "interface": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Release only bindings through this interface of the actor."
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Set visibility or activity of an actor, or the lesion state of a site.",
+          "required": [
+            "type",
+            "target"
+          ],
+          "properties": {
+            "type": {
+              "const": "set-state"
+            },
+            "duration": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Duration in milliseconds (presentation only)."
+            },
+            "by": {
+              "$ref": "#/$defs/instance",
+              "description": "Causal agent: enzyme, ligand, drug, or sensor."
+            },
+            "target": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(#[1-9][0-9]*)?(\\.[a-z][a-z0-9-]*)?$"
+            },
+            "visible": {
+              "type": "boolean"
+            },
+            "activity": {
+              "enum": [
+                "active",
+                "inactive",
+                "inhibited"
+              ]
+            },
+            "lesion": {
+              "enum": [
+                "single-strand-break",
+                "nick",
+                "double-strand-break",
+                "base-damage",
+                "abasic-site",
+                "adduct",
+                "none"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Add or remove a covalent modification, chain, or filament on an actor.",
+          "required": [
+            "type",
+            "actor",
+            "kind"
+          ],
+          "properties": {
+            "type": {
+              "const": "modify"
+            },
+            "duration": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Duration in milliseconds (presentation only)."
+            },
+            "by": {
+              "$ref": "#/$defs/instance",
+              "description": "Causal agent: enzyme, ligand, drug, or sensor."
+            },
+            "actor": {
+              "$ref": "#/$defs/instance"
+            },
+            "kind": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Open vocabulary, e.g. phosphorylation, ubiquitination."
+            },
+            "site": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Residue or region, e.g. Y1068."
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1
+            },
+            "length": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Chain or filament length."
+            },
+            "remove": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Move an actor to another compartment. Bindings are never changed.",
+          "required": [
+            "type",
+            "actor",
+            "to"
+          ],
+          "properties": {
+            "type": {
+              "const": "translocate"
+            },
+            "duration": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Duration in milliseconds (presentation only)."
+            },
+            "by": {
+              "$ref": "#/$defs/instance",
+              "description": "Causal agent: enzyme, ligand, drug, or sensor."
+            },
+            "actor": {
+              "$ref": "#/$defs/instance"
+            },
+            "to": {
+              "$ref": "#/$defs/id"
+            },
+            "includeBound": {
+              "type": "boolean",
+              "description": "Also move every actor bound to this one, directly or transitively, keeping their bindings."
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Bring a declared product into existence (initial.present: false).",
+          "required": [
+            "type",
+            "product"
+          ],
+          "properties": {
+            "type": {
+              "const": "synthesize"
+            },
+            "duration": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Duration in milliseconds (presentation only)."
+            },
+            "by": {
+              "$ref": "#/$defs/instance",
+              "description": "Causal agent: enzyme, ligand, drug, or sensor."
+            },
+            "product": {
+              "$ref": "#/$defs/instance"
+            },
+            "compartment": {
+              "$ref": "#/$defs/id"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Remove an actor from existence and release everything bound to it.",
+          "required": [
+            "type",
+            "actor"
+          ],
+          "properties": {
+            "type": {
+              "const": "degrade"
+            },
+            "duration": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Duration in milliseconds (presentation only)."
+            },
+            "by": {
+              "$ref": "#/$defs/instance",
+              "description": "Causal agent: enzyme, ligand, drug, or sensor."
+            },
+            "actor": {
+              "$ref": "#/$defs/instance"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Break the backbone of a nucleic acid at a site.",
+          "required": [
+            "type",
+            "target"
+          ],
+          "properties": {
+            "type": {
+              "const": "cleave"
+            },
+            "duration": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Duration in milliseconds (presentation only)."
+            },
+            "by": {
+              "$ref": "#/$defs/instance",
+              "description": "Causal agent: enzyme, ligand, drug, or sensor."
+            },
+            "target": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(#[1-9][0-9]*)?\\.[a-z][a-z0-9-]*$"
+            },
+            "lesion": {
+              "enum": [
+                "single-strand-break",
+                "nick",
+                "double-strand-break"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Seal a backbone break at a site.",
+          "required": [
+            "type",
+            "target"
+          ],
+          "properties": {
+            "type": {
+              "const": "ligate"
+            },
+            "duration": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Duration in milliseconds (presentation only)."
+            },
+            "by": {
+              "$ref": "#/$defs/instance",
+              "description": "Causal agent: enzyme, ligand, drug, or sensor."
+            },
+            "target": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(#[1-9][0-9]*)?\\.[a-z][a-z0-9-]*$"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Remove nucleotides 5′→3′ from every 5′ end at a strand break, leaving 3′ overhangs.",
+          "required": [
+            "type",
+            "target",
+            "length"
+          ],
+          "properties": {
+            "type": {
+              "const": "resect"
+            },
+            "duration": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Duration in milliseconds (presentation only)."
+            },
+            "by": {
+              "$ref": "#/$defs/instance",
+              "description": "Causal agent: enzyme, ligand, drug, or sensor."
+            },
+            "target": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(#[1-9][0-9]*)?\\.[a-z][a-z0-9-]*$",
+              "description": "Site with a break and a point coordinate (at)."
+            },
+            "length": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Nucleotides removed from each 5′ end."
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Synthesise nucleotides 5′→3′ from a 3′ end at a site into a gap, copying the strand that 3′ end is paired with: its own molecule's, or another molecule's through an existing pairing, which it prolongs.",
+          "required": [
+            "type",
+            "target",
+            "length"
+          ],
+          "properties": {
+            "type": {
+              "const": "extend"
+            },
+            "duration": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Duration in milliseconds (presentation only)."
+            },
+            "by": {
+              "$ref": "#/$defs/instance",
+              "description": "Causal agent: enzyme, ligand, drug, or sensor."
+            },
+            "target": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(#[1-9][0-9]*)?\\.[a-z][a-z0-9-]*$",
+              "description": "Site with a point coordinate (at) where the 3′ end sits."
+            },
+            "length": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Nucleotides added."
+            },
+            "strand": {
+              "enum": [
+                "top",
+                "bottom"
+              ],
+              "description": "Strand to extend; needed only when both offer a 3′ end."
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Separate both strands into an unpaired bubble around a site.",
+          "required": [
+            "type",
+            "target"
+          ],
+          "properties": {
+            "type": {
+              "const": "unwind"
+            },
+            "duration": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Duration in milliseconds (presentation only)."
+            },
+            "by": {
+              "$ref": "#/$defs/instance",
+              "description": "Causal agent: enzyme, ligand, drug, or sensor."
+            },
+            "target": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(#[1-9][0-9]*)?\\.[a-z][a-z0-9-]*$",
+              "description": "Site with a coordinate; a span is the bubble itself."
+            },
+            "length": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Bubble length, centred on a point site (at). Not used with a span."
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Re-pair the unwound bubble at a site, or only part of it.",
+          "required": [
+            "type",
+            "target"
+          ],
+          "properties": {
+            "type": {
+              "const": "anneal"
+            },
+            "duration": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Duration in milliseconds (presentation only)."
+            },
+            "by": {
+              "$ref": "#/$defs/instance",
+              "description": "Causal agent: enzyme, ligand, drug, or sensor."
+            },
+            "target": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(#[1-9][0-9]*)?\\.[a-z][a-z0-9-]*$",
+              "description": "Site with a coordinate inside or at the edge of the bubble."
+            },
+            "span": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              ],
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "Close only these nucleotides of the bubble (a junction moving along it). Without it the whole bubble closes."
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Rest one instance on a nucleic acid, covering a span of nucleotides on a strand.",
+          "required": [
+            "type",
+            "actor",
+            "target"
+          ],
+          "properties": {
+            "type": {
+              "const": "occupy"
+            },
+            "duration": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Duration in milliseconds (presentation only)."
+            },
+            "by": {
+              "$ref": "#/$defs/instance",
+              "description": "Causal agent: enzyme, ligand, drug, or sensor."
+            },
+            "actor": {
+              "$ref": "#/$defs/instance"
+            },
+            "target": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(#[1-9][0-9]*)?(\\.[a-z][a-z0-9-]*)?$",
+              "description": "The nucleic acid, or one of its sites; a span site gives the span, a point site anchors the footprint."
+            },
+            "span": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              ],
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "Nucleotides covered, overriding the site and the footprint length."
+            },
+            "strand": {
+              "enum": [
+                "top",
+                "bottom",
+                "both"
+              ],
+              "description": "Defaults to the strand the footprint form allows."
+            },
+            "orientation": {
+              "enum": [
+                "forward",
+                "reverse"
+              ],
+              "description": "Relative to top 5′→3′. At a point site, forward covers [at, at + length), reverse [at − length, at)."
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Place the listed instances side by side along a span, each covering its footprint, from one end.",
+          "required": [
+            "type",
+            "actors",
+            "target"
+          ],
+          "properties": {
+            "type": {
+              "const": "coat"
+            },
+            "duration": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Duration in milliseconds (presentation only)."
+            },
+            "by": {
+              "$ref": "#/$defs/instance",
+              "description": "Causal agent: enzyme, ligand, drug, or sensor."
+            },
+            "actors": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/$defs/instance"
+              },
+              "description": "Instances in placement order. Only these are placed: nothing picks free copies."
+            },
+            "target": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(#[1-9][0-9]*)?(\\.[a-z][a-z0-9-]*)?$",
+              "description": "The nucleic acid, or a site with a span."
+            },
+            "span": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              ],
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "Span to coat, overriding the site."
+            },
+            "strand": {
+              "enum": [
+                "top",
+                "bottom",
+                "both"
+              ],
+              "description": "Defaults to the strand the footprint form allows."
+            },
+            "orientation": {
+              "enum": [
+                "forward",
+                "reverse"
+              ],
+              "description": "Forward fills from the span start towards increasing coordinates, reverse from its end."
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Lift an instance off a nucleic acid.",
+          "required": [
+            "type",
+            "actor"
+          ],
+          "properties": {
+            "type": {
+              "const": "vacate"
+            },
+            "duration": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Duration in milliseconds (presentation only)."
+            },
+            "by": {
+              "$ref": "#/$defs/instance",
+              "description": "Causal agent: enzyme, ligand, drug, or sensor."
+            },
+            "actor": {
+              "$ref": "#/$defs/instance"
+            },
+            "target": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(#[1-9][0-9]*)?(\\.[a-z][a-z0-9-]*)?$",
+              "description": "The nucleic acid, when the instance occupies more than one."
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Base-pair a strand span of one nucleic acid with the aligned strand span of another. Both must be present and unpaired: it never unwinds or displaces.",
+          "required": [
+            "type",
+            "target",
+            "with"
+          ],
+          "properties": {
+            "type": {
+              "const": "pair"
+            },
+            "duration": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Duration in milliseconds (presentation only)."
+            },
+            "by": {
+              "$ref": "#/$defs/instance",
+              "description": "Causal agent: enzyme, ligand, drug, or sensor."
+            },
+            "target": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(#[1-9][0-9]*)?(\\.[a-z][a-z0-9-]*)?$",
+              "description": "The nucleic acid, or a site with a span, whose strand pairs."
+            },
+            "with": {
+              "$ref": "#/$defs/instance",
+              "description": "The nucleic acid it pairs with; the span and strand follow from the alignment."
+            },
+            "strand": {
+              "enum": [
+                "top",
+                "bottom"
+              ],
+              "description": "Strand of the target. Defaults to the site's strand, else the one unpaired strand across the span."
+            },
+            "span": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              ],
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "Nucleotides of the target that pair, overriding the site."
+            },
+            "alignment": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Alignment to pair through; needed only when several relate the two molecules over the span."
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Separate a strand span from the strand of another molecule it is paired with. Both become unpaired: it never anneals.",
+          "required": [
+            "type",
+            "target"
+          ],
+          "properties": {
+            "type": {
+              "const": "unpair"
+            },
+            "duration": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Duration in milliseconds (presentation only)."
+            },
+            "by": {
+              "$ref": "#/$defs/instance",
+              "description": "Causal agent: enzyme, ligand, drug, or sensor."
+            },
+            "target": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(#[1-9][0-9]*)?(\\.[a-z][a-z0-9-]*)?$",
+              "description": "The nucleic acid, or a site with a span. A bare molecule means its whole length."
+            },
+            "strand": {
+              "enum": [
+                "top",
+                "bottom"
+              ],
+              "description": "Defaults to the site's strand, else both."
+            },
+            "span": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              ],
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "Nucleotides to unpair, overriding the site."
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Remove an internal interval of a nucleic acid, on every strand, and join the nucleotides either side of it. Coordinates are not renumbered. Not a gap: nothing is left to fill or ligate.",
+          "required": [
+            "type",
+            "target"
+          ],
+          "properties": {
+            "type": {
+              "const": "excise-interval"
+            },
+            "duration": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Duration in milliseconds (presentation only)."
+            },
+            "by": {
+              "$ref": "#/$defs/instance",
+              "description": "Causal agent: enzyme, ligand, drug, or sensor."
+            },
+            "target": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(#[1-9][0-9]*)?(\\.[a-z][a-z0-9-]*)?$",
+              "description": "The nucleic acid, or one of its sites with a span."
+            },
+            "span": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              ],
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "Interval to remove, overriding the site. It must be internal: it reaches neither end of the molecule."
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Reconnect one strand of two nucleic acids at corresponding points, so each continues 5′→3′ as the other. It cuts and joins in one step and clears a break at either site. No nucleotide moves or is renumbered, and no pairing changes. Applied again at the same two sites it undoes itself.",
+          "required": [
+            "type",
+            "target",
+            "with"
+          ],
+          "properties": {
+            "type": {
+              "const": "reconnect-strands"
+            },
+            "duration": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Duration in milliseconds (presentation only)."
+            },
+            "by": {
+              "$ref": "#/$defs/instance",
+              "description": "Causal agent: enzyme, ligand, drug, or sensor."
+            },
+            "target": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(#[1-9][0-9]*)?\\.[a-z][a-z0-9-]*$",
+              "description": "Site with a point coordinate (at) on one molecule."
+            },
+            "with": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(#[1-9][0-9]*)?\\.[a-z][a-z0-9-]*$",
+              "description": "Site with a point coordinate (at) on the other molecule, which an alignment of orientation same puts opposite the target."
+            },
+            "strand": {
+              "enum": [
+                "top",
+                "bottom"
+              ],
+              "description": "Strand to reconnect, the same on both molecules. Needed when a site is on both strands or names none."
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Bind an actor that is brought in by its target.",
+          "required": [
+            "type",
+            "actor",
+            "target"
+          ],
+          "properties": {
+            "type": {
+              "const": "recruit"
+            },
+            "duration": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Duration in milliseconds (presentation only)."
+            },
+            "by": {
+              "$ref": "#/$defs/instance",
+              "description": "Causal agent: enzyme, ligand, drug, or sensor."
+            },
+            "actor": {
+              "$ref": "#/$defs/instance"
+            },
+            "target": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(#[1-9][0-9]*)?(\\.[a-z][a-z0-9-]*)?$"
+            },
+            "interface": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Interface of the actor used for this binding. Without one the binding is the anonymous legacy attachment, replaced by the next anonymous bind."
+            },
+            "targetInterface": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Interface of the target used for this binding."
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Pair a strand with another molecule, told as an invasion. Exactly a pair: the other duplex must already be unwound.",
+          "required": [
+            "type",
+            "target",
+            "with"
+          ],
+          "properties": {
+            "type": {
+              "const": "invade"
+            },
+            "duration": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Duration in milliseconds (presentation only)."
+            },
+            "by": {
+              "$ref": "#/$defs/instance",
+              "description": "Causal agent: enzyme, ligand, drug, or sensor."
+            },
+            "target": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(#[1-9][0-9]*)?(\\.[a-z][a-z0-9-]*)?$",
+              "description": "The nucleic acid, or a site with a span, whose strand pairs."
+            },
+            "with": {
+              "$ref": "#/$defs/instance",
+              "description": "The nucleic acid it pairs with; the span and strand follow from the alignment."
+            },
+            "strand": {
+              "enum": [
+                "top",
+                "bottom"
+              ],
+              "description": "Strand of the target. Defaults to the site's strand, else the one unpaired strand across the span."
+            },
+            "span": {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              ],
+              "minItems": 2,
+              "maxItems": 2,
+              "description": "Nucleotides of the target that pair, overriding the site."
+            },
+            "alignment": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Alignment to pair through; needed only when several relate the two molecules over the span."
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Show an actor without changing its biology.",
+          "required": [
+            "type",
+            "actor"
+          ],
+          "properties": {
+            "type": {
+              "const": "show"
+            },
+            "duration": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Duration in milliseconds (presentation only)."
+            },
+            "by": {
+              "$ref": "#/$defs/instance",
+              "description": "Causal agent: enzyme, ligand, drug, or sensor."
+            },
+            "actor": {
+              "$ref": "#/$defs/instance"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Hide an actor without changing its biology.",
+          "required": [
+            "type",
+            "actor"
+          ],
+          "properties": {
+            "type": {
+              "const": "hide"
+            },
+            "duration": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Duration in milliseconds (presentation only)."
+            },
+            "by": {
+              "$ref": "#/$defs/instance",
+              "description": "Causal agent: enzyme, ligand, drug, or sensor."
+            },
+            "actor": {
+              "$ref": "#/$defs/instance"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Mark an actor as active.",
+          "required": [
+            "type",
+            "actor"
+          ],
+          "properties": {
+            "type": {
+              "const": "activate"
+            },
+            "duration": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Duration in milliseconds (presentation only)."
+            },
+            "by": {
+              "$ref": "#/$defs/instance",
+              "description": "Causal agent: enzyme, ligand, drug, or sensor."
+            },
+            "actor": {
+              "$ref": "#/$defs/instance"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Mark an actor as inactive.",
+          "required": [
+            "type",
+            "actor"
+          ],
+          "properties": {
+            "type": {
+              "const": "inactivate"
+            },
+            "duration": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Duration in milliseconds (presentation only)."
+            },
+            "by": {
+              "$ref": "#/$defs/instance",
+              "description": "Causal agent: enzyme, ligand, drug, or sensor."
+            },
+            "actor": {
+              "$ref": "#/$defs/instance"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Mark an actor as inhibited.",
+          "required": [
+            "type",
+            "actor"
+          ],
+          "properties": {
+            "type": {
+              "const": "inhibit"
+            },
+            "duration": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Duration in milliseconds (presentation only)."
+            },
+            "by": {
+              "$ref": "#/$defs/instance",
+              "description": "Causal agent: enzyme, ligand, drug, or sensor."
+            },
+            "actor": {
+              "$ref": "#/$defs/instance"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Add phosphorylation, optionally at a named residue.",
+          "required": [
+            "type",
+            "actor"
+          ],
+          "properties": {
+            "type": {
+              "const": "phosphorylate"
+            },
+            "duration": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Duration in milliseconds (presentation only)."
+            },
+            "by": {
+              "$ref": "#/$defs/instance",
+              "description": "Causal agent: enzyme, ligand, drug, or sensor."
+            },
+            "actor": {
+              "$ref": "#/$defs/instance"
+            },
+            "site": {
+              "type": "string",
+              "minLength": 1
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Remove phosphorylation, optionally at a named residue.",
+          "required": [
+            "type",
+            "actor"
+          ],
+          "properties": {
+            "type": {
+              "const": "dephosphorylate"
+            },
+            "duration": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Duration in milliseconds (presentation only)."
+            },
+            "by": {
+              "$ref": "#/$defs/instance",
+              "description": "Causal agent: enzyme, ligand, drug, or sensor."
+            },
+            "actor": {
+              "$ref": "#/$defs/instance"
+            },
+            "site": {
+              "type": "string",
+              "minLength": 1
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Add ubiquitination, optionally at a named residue.",
+          "required": [
+            "type",
+            "actor"
+          ],
+          "properties": {
+            "type": {
+              "const": "ubiquitinate"
+            },
+            "duration": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Duration in milliseconds (presentation only)."
+            },
+            "by": {
+              "$ref": "#/$defs/instance",
+              "description": "Causal agent: enzyme, ligand, drug, or sensor."
+            },
+            "actor": {
+              "$ref": "#/$defs/instance"
+            },
+            "site": {
+              "type": "string",
+              "minLength": 1
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Attach a poly(ADP-ribose) chain.",
+          "required": [
+            "type",
+            "actor"
+          ],
+          "properties": {
+            "type": {
+              "const": "parylate"
+            },
+            "duration": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Duration in milliseconds (presentation only)."
+            },
+            "by": {
+              "$ref": "#/$defs/instance",
+              "description": "Causal agent: enzyme, ligand, drug, or sensor."
+            },
+            "actor": {
+              "$ref": "#/$defs/instance"
+            },
+            "length": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Grow a chain or filament on an actor.",
+          "required": [
+            "type",
+            "actor",
+            "product"
+          ],
+          "properties": {
+            "type": {
+              "const": "polymerize"
+            },
+            "duration": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Duration in milliseconds (presentation only)."
+            },
+            "by": {
+              "$ref": "#/$defs/instance",
+              "description": "Causal agent: enzyme, ligand, drug, or sensor."
+            },
+            "actor": {
+              "$ref": "#/$defs/instance"
+            },
+            "product": {
+              "type": "string",
+              "minLength": 1
+            },
+            "length": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Mark a site as base-damage.",
+          "required": [
+            "type",
+            "target"
+          ],
+          "properties": {
+            "type": {
+              "const": "damage"
+            },
+            "duration": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Duration in milliseconds (presentation only)."
+            },
+            "by": {
+              "$ref": "#/$defs/instance",
+              "description": "Causal agent: enzyme, ligand, drug, or sensor."
+            },
+            "target": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(#[1-9][0-9]*)?\\.[a-z][a-z0-9-]*$"
+            },
+            "lesion": {
+              "enum": [
+                "base-damage",
+                "adduct"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Mark a site as abasic-site.",
+          "required": [
+            "type",
+            "target"
+          ],
+          "properties": {
+            "type": {
+              "const": "excise"
+            },
+            "duration": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Duration in milliseconds (presentation only)."
+            },
+            "by": {
+              "$ref": "#/$defs/instance",
+              "description": "Causal agent: enzyme, ligand, drug, or sensor."
+            },
+            "target": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(#[1-9][0-9]*)?\\.[a-z][a-z0-9-]*$"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Mark a site as nick.",
+          "required": [
+            "type",
+            "target"
+          ],
+          "properties": {
+            "type": {
+              "const": "fill-gap"
+            },
+            "duration": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Duration in milliseconds (presentation only)."
+            },
+            "by": {
+              "$ref": "#/$defs/instance",
+              "description": "Causal agent: enzyme, ligand, drug, or sensor."
+            },
+            "target": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(#[1-9][0-9]*)?\\.[a-z][a-z0-9-]*$"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Restore an intact site.",
+          "required": [
+            "type",
+            "target"
+          ],
+          "properties": {
+            "type": {
+              "const": "repair"
+            },
+            "duration": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Duration in milliseconds (presentation only)."
+            },
+            "by": {
+              "$ref": "#/$defs/instance",
+              "description": "Causal agent: enzyme, ligand, drug, or sensor."
+            },
+            "target": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(#[1-9][0-9]*)?\\.[a-z][a-z0-9-]*$"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

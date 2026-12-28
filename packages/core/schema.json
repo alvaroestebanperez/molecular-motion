@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://molecular-motion.alvaroesteban.dev/schema/v7.json",
+  "$id": "https://molecular-motion.alvaroesteban.dev/schema/v8.json",
   "title": "Molecular Motion mechanism",
   "type": "object",
   "required": [
@@ -12,7 +12,7 @@
   "additionalProperties": false,
   "properties": {
     "schemaVersion": {
-      "const": 7
+      "const": 8
     },
     "mechanism": {
       "type": "object",
@@ -1515,6 +1515,51 @@
                 "bottom"
               ],
               "description": "Strand to reconnect, the same on both molecules. Needed when a site is on both strands or names none."
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "description": "Create or remove a single directed 5′→3′ covalent bond between two nucleic-acid boundaries on the same strand polarity, without requiring a reciprocal join. Models 3′-flaps, 5′-flaps, asymmetric resolution and end-to-end ligation.",
+          "required": [
+            "type",
+            "from",
+            "to"
+          ],
+          "properties": {
+            "type": {
+              "const": "join-strands"
+            },
+            "duration": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Duration in milliseconds (presentation only)."
+            },
+            "by": {
+              "$ref": "#/$defs/instance",
+              "description": "Causal agent: enzyme, ligand, drug, or sensor."
+            },
+            "from": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(#[1-9][0-9]*)?\\.[a-z][a-z0-9-]*$",
+              "description": "Point site (at) whose 5′-side nucleotide donates its 3′ end (top: at − 1; bottom: at)."
+            },
+            "to": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*(#[1-9][0-9]*)?\\.[a-z][a-z0-9-]*$",
+              "description": "Point site (at) whose 3′-side nucleotide donates its 5′ end (top: at; bottom: at − 1)."
+            },
+            "strand": {
+              "enum": [
+                "top",
+                "bottom"
+              ],
+              "description": "Strand to join, the same on both molecules. Needed when a site is on both strands or names none."
+            },
+            "remove": {
+              "type": "boolean",
+              "description": "Remove an existing directed join between from and to instead of creating one."
             }
           },
           "additionalProperties": false
