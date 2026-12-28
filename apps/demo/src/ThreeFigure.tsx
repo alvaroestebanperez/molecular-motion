@@ -99,6 +99,9 @@ interface ThreeFigureProps {
   snapshot: MechanismSnapshot;
   proteinVisuals?: ProteinActorVisuals;
   reservation?: LayoutReservation;
+  selectedActor?: string | null;
+  onSelectActor?: (actorId: string | null) => void;
+  zoom?: boolean;
   note?: string;
   /** Called for ←/→ while the figure has focus. */
   onNavigate(direction: -1 | 1): void;
@@ -111,20 +114,31 @@ export function ThreeFigure({
   snapshot,
   proteinVisuals,
   reservation,
+  selectedActor = null,
+  onSelectActor,
+  zoom = false,
   note = 'Drag sideways to turn the figure.',
   onNavigate,
   onError,
 }: ThreeFigureProps) {
   const host = useRef<HTMLDivElement>(null);
   const stage = useRef<ThreeStage | null>(null);
+  const onSelectRef = useRef(onSelectActor);
+  onSelectRef.current = onSelectActor;
   const scene = useMemo(() => buildSvgScene(snapshot, { proteinVisuals, reservation }), [snapshot, proteinVisuals, reservation]);
 
   useEffect(() => {
     // A browser may announce WebGL and still refuse a context, e.g. with too many already open.
-    try { stage.current = new three.ThreeStage(host.current!); } catch { onError(); }
+    try {
+      stage.current = new three.ThreeStage(host.current!, {
+        zoom,
+        onSelectActor: actorId => onSelectRef.current?.(actorId),
+      });
+    } catch { onError(); }
     return () => { stage.current?.dispose(); stage.current = null; };
-  }, [three, onError]);
+  }, [three, zoom, onError]);
   useEffect(() => { stage.current?.show(scene); }, [scene]);
+  useEffect(() => { stage.current?.selectActor?.(selectedActor ?? null); }, [selectedActor, scene]);
 
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.target !== event.currentTarget || (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft')) return;
@@ -175,6 +189,8 @@ export function InteractiveMechanism({
     direction === 1 ? player.next() : player.previous();
   }, [player]);
 
+  useEffect(() => { setSelectedActor(null); }, [player.stepIndex]);
+
   return <section className={`mm-player mm-player--switchable ${className}`.trim()} aria-label={definition.mechanism.name}>
     <header className="mm-player__header" aria-live="polite">
       <div className="mm-player__bar">
@@ -189,6 +205,8 @@ export function InteractiveMechanism({
       snapshot={snapshot}
       proteinVisuals={proteinVisuals}
       reservation={reservation}
+      selectedActor={selectedActor}
+      onSelectActor={setSelectedActor}
       onNavigate={navigate}
       onError={view.fail}
     /> : <MechanismStage
@@ -200,7 +218,7 @@ export function InteractiveMechanism({
       onSelectActor={setSelectedActor}
       onNavigate={navigate}
     />}
-    {selected && !view.three && <p className="mm-player__header" role="status"><strong>{selected.label ?? selected.id}</strong>{selected.description && ` — ${selected.description}`}</p>}
+    {selected && <p className="mm-player__header" role="status"><strong>{selected.label ?? selected.id}</strong>{selected.description && ` — ${selected.description}`}</p>}
     {controls && <PlaybackControls player={player} />}
   </section>;
 }

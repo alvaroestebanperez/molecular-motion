@@ -2,15 +2,26 @@
 import { act } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-const three = { available: true, refuse: false, open: 0, scenes: [] as string[], resets: 0 };
+const three = {
+  available: true,
+  refuse: false,
+  open: 0,
+  scenes: [] as string[],
+  resets: 0,
+  selected: [] as (string | null)[],
+  onSelect: undefined as ((actorId: string | null) => void) | undefined,
+};
 const renderer = () => ({
   isWebGLAvailable: () => three.available,
   ThreeStage: class {
-    constructor(private readonly host: HTMLElement) {
+    constructor(private readonly host: HTMLElement, options?: { onSelectActor?: (actorId: string | null) => void }) {
       if (three.refuse) throw new Error('Error creating WebGL context.');
-      three.open++; host.innerHTML = '<div class="mm-three"></div>';
+      three.open++;
+      three.onSelect = options?.onSelectActor;
+      host.innerHTML = '<div class="mm-three"></div>';
     }
     show(scene: { title: string }) { three.scenes.push(scene.title); }
+    selectActor(actorId: string | null) { three.selected.push(actorId); }
     resetView() { three.resets++; }
     dispose() { three.open--; this.host.innerHTML = ''; }
   },
@@ -36,7 +47,7 @@ const listen = window.addEventListener.bind(window);
 
 beforeEach(() => {
   localStorage.clear();
-  Object.assign(three, { available: true, refuse: false, open: 0, scenes: [], resets: 0 });
+  Object.assign(three, { available: true, refuse: false, open: 0, scenes: [], resets: 0, selected: [], onSelect: undefined });
   vi.spyOn(window, 'addEventListener').mockImplementation((type, listener, options) => {
     if (type === 'hashchange' && listener) listeners.push(listener);
     return listen(type, listener, options);
@@ -65,9 +76,14 @@ it('starts in 3D by default, follows the player, switches to 2D and back', async
   await click('.viewer__three button');
   expect(three.resets).toBe(1);
 
+  await act(async () => { three.onSelect?.('pol2'); });
+  expect(three.selected.at(-1)).toBe('pol2');
+  await click('[aria-label="Next step"]');
+  expect(three.selected.at(-1)).toBeNull();
+
   await click(button('2D'));
   expect(find('.viewer__canvas svg')).not.toBeNull();
-  expect(step()).toBe('Step 3/7');
+  expect(step()).toBe('Step 4/7');
   expect(three.open).toBe(0);
 
   await click(button('3D'));
@@ -132,6 +148,8 @@ it('opens /embed/ in 3D by default and honours ?view=2d', async () => {
   await act(async () => { await import('../src/frame'); });
   expect(find('.viewer__three .mm-three')).not.toBeNull();
   expect(three.open).toBe(1);
+  await act(async () => { three.onSelect?.('pol2'); });
+  expect(find('main > [role="status"]').textContent).toContain('RNA polymerase II');
   await click(button('2D'));
   expect(find('.mm-stage svg')).not.toBeNull();
   expect(three.open).toBe(0);

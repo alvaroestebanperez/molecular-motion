@@ -233,6 +233,8 @@ function MechanismPage({ example }: { example: Example }) {
         snapshot={snapshot}
         proteinVisuals={example.proteinVisuals}
         reservation={reservation}
+        selectedActor={selectedActor}
+        onSelectActor={setSelectedActor}
         note="Drag sideways to turn the figure. Downloads use the 2D view."
         onNavigate={navigate}
         onError={view.fail}

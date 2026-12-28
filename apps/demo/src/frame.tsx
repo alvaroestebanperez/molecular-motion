@@ -44,12 +44,14 @@ function Player({ definition, stepIndex, edit }: Frame) {
       snapshot={player.snapshot}
       proteinVisuals={PROTEIN_VISUALS[definition.mechanism.id]}
       reservation={reservation}
+      selectedActor={selected}
+      onSelectActor={setSelected}
       onNavigate={navigate}
       onError={view.fail}
     /> : <MechanismStage mechanism={player.mechanism} stepIndex={player.stepIndex} ghosts={player.upcoming}
       proteinVisuals={PROTEIN_VISUALS[definition.mechanism.id]} selectedActor={selected} onSelectActor={setSelected}
       onNavigate={navigate} />}
-    {actor && !view.three && <div role="status"><strong>{actor.label ?? actor.id}</strong>{actor.description && ' — ' + actor.description}</div>}
+    {actor && <div role="status"><strong>{actor.label ?? actor.id}</strong>{actor.description && ' — ' + actor.description}</div>}
     {options.controls ? <PlaybackControls player={player} /> : options.autoplay &&
       <button className="pause" type="button" onClick={() => {
         if (!player.playing && player.stepIndex === player.length - 1) player.goTo(0);
