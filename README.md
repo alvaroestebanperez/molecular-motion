@@ -192,13 +192,14 @@ framework-neutral scene          @molecular-motion/svg ──► SVG string
 
 ## Roadmap
 
-- [ ] Autocomplete and validation for the YAML in code editors, and a visual editor
-- [ ] Camera actions and annotations anchored to the scene
+- [x] Schema-aware YAML autocomplete, line diagnostics, templates and guided authoring in the Playground
+- [x] Semantic step camera focus and scene-anchored annotations
+- [x] Clearer strand exchange: asymmetric joins/flaps, pairing loops, molecule-of-origin colour and multi-join routing
 - [ ] Plugin APIs for themes, renderers and actions
-- [ ] Clearer strand exchange: pairing loops and a colour per molecule of origin
+- [ ] External editor integration (VS Code / LSP) and visual canvas editing
 - [ ] A stable `1.0` schema
 
-The schema may change before 1.0. Documents from versions 1 to 6 are migrated automatically. See the [full roadmap](docs/roadmap.md) for details and finished work.
+The schema may change before 1.0. Documents from versions 1 to 7 are migrated automatically. See the [full roadmap](docs/roadmap.md) for details and finished work.
 
 ## Contributing
 

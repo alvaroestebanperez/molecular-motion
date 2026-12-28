@@ -4,6 +4,36 @@ The packages, `@molecular-motion/core`, `@molecular-motion/svg`, `@molecular-mot
 
 Before `1.0` the schema is not stable. A new `schemaVersion` may arrive in a minor release; documents written for an earlier one keep loading, migrated automatically.
 
+## 0.5.0
+
+**`schemaVersion: 8`: asymmetric strand joins and flaps, semantic step focus, scene-anchored annotations, interactive 3D everywhere and a guided Playground.** Documents written for `schemaVersion` 1 to 7 are migrated automatically and existing SVG baselines stay byte-identical. [Release notes](docs/releases/v0.5.0.md).
+
+### Packages
+
+- **`schemaVersion: 8`: asymmetric joins and flaps** ([RFC 0009](docs/rfcs/0009-asymmetric-joins-and-flaps.md)) in `@molecular-motion/core`:
+  - New primitive `join-strands` creates or removes (`remove: true`) a single directed covalent join `{ from, to }` without requiring a reciprocal partner or alignment, enabling 3′-flaps, 5′-flaps and asymmetric ligations. `resect` supports exposed 5′-flaps at asymmetric joins.
+  - `migrateV7` is exported, and `schema.v7.json` is archived.
+- **Step focus and scene-anchored annotations** ([RFC 0010](docs/rfcs/0010-step-focus-and-annotations.md), [ADR 0006](docs/adr/0006-drawing-focus-and-annotations.md)) across `@molecular-motion/core`, `@molecular-motion/svg` and `@molecular-motion/three`:
+  - Optional `step.focus` (`actors`, `target`, `span`) frames biological entities smoothly in both SVG (`viewBox` interpolation in `@molecular-motion/svg/dom` and `exportSvg`) and 3D (`frameScene`), respecting `prefers-reduced-motion`.
+  - Optional `step.annotations` (`target`, `text`, `emphasis: 'note' | 'alert'`) anchors callouts to actors, copies, sites or spans through the anti-overlap solvers in 2D and 3D and includes them in `describeScene`.
+- **Pairing loops, origin colour and multi-join routing** ([ADR 0005](docs/adr/0005-pairing-loops-and-origin-colour.md)) in `@molecular-motion/svg` and `@molecular-motion/three`:
+  - A strand paired across both flanks of an excised interval is now drawn as a continuous pairing loop in 2D and 3D.
+  - Explicit `color` on nucleic acids (or `originColors`) preserves molecule-of-origin colour across reconnections and flaps in both renderers.
+  - Multiple nearby or crossing joins are separated deterministically in `joinGeometry` and in 3D depth.
+- **`@molecular-motion/three`**:
+  - Actor selection by clicking meshes or pill labels (`onSelectActor`, `selectActor()`, `selectedActor`, `Escape` to clear, subtle emissive/halo highlight).
+  - Optional `zoom` (`zoom: true` with safe distance bounds and dynamic fog).
+  - PNG capture (`toDataURL()` and `capturePng()`) without keeping `preserveDrawingBuffer` enabled permanently.
+- **`@molecular-motion/element`**:
+  - Optional 3D mode on `<molecular-motion>`: `view="2d" | "3d"`, `registerThreeRenderer()` / `hasThreeRenderer()`, a 2D/3D switch inside Shadow DOM with theme/selection sync and silent SVG fallback without WebGL. The standalone CDN file remains self-contained and free of `three`.
+
+### Website and documentation
+
+- **3D by default across the site**: the viewer, playground, landing page, example walkthroughs, community gallery Play modal and `/embed/` iframe now start in 3D (with a 2D/3D switch, `?view=2d` embed option, 3D actor selection and silent SVG fallback when WebGL 2 is unavailable).
+- **Seven new examples** (15 mechanisms in the gallery): `nhej-repair.yaml`, `dna-replication.yaml`, `mapk-cascade.yaml`, `intrinsic-apoptosis.yaml`, `translation-initiation.yaml`, `prime-editing.yaml` and `nucleotide-excision-repair.yaml`.
+- **Guided Playground**: schema-aware YAML autocomplete (`Ctrl+Space` / `Suggest`) with dynamic actor/site/compartment symbols, clickable line diagnostics, four biological starter templates (**New from template**), guided `+ Actor` / `+ Step` / `+ Action` builders writing directly to the YAML, and **Copy AI prompt**.
+- Improved Search Console snippets, `/app/` structured data and wiki cross-links.
+
 ## 0.4.0
 
 A figure can go in any web page with one HTML tag, and be drawn in 3D. The document schema remains at version 7, and nothing in the existing packages changes for code written for 0.3. [Release notes](docs/releases/v0.4.0.md).
