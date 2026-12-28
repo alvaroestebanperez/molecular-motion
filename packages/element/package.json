@@ -57,7 +57,8 @@
   ],
   "scripts": {
     "build": "tsup src/index.ts src/define.ts --format esm --dts --clean --no-config && tsup",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "typecheck:fast": "bun check"
   },
   "dependencies": {
     "@molecular-motion/core": "^0.5.0",

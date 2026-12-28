@@ -131,7 +131,7 @@ export function yamlEntry(source: string, section: 'actors' | 'steps', id: strin
   const first = lines.findIndex((line, index) => index > start && line === `  - id: ${id}`);
   if (start < 0 || first < 0) throw new Error(`No ${section} entry "${id}" in the mechanism source`);
   const rest = lines.slice(first + 1);
-  const length = rest.findIndex(line => /^(  - |\S)/.test(line));
+  const length = rest.findIndex(line => /^( {2}- |\S)/.test(line));
   return [lines[first]!, ...rest.slice(0, length < 0 ? undefined : length)].join('\n').trimEnd();
 }
 

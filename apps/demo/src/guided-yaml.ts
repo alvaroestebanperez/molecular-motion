@@ -62,7 +62,7 @@ export interface TargetStepInfo {
 }
 
 const RESERVED_PLAIN_SCALAR = /^(?:true|false|yes|no|on|off|null|~|[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?)$/i;
-const UNSAFE_START = /^[-?:,\[\]{}#&*!|>'"%@`]/;
+const UNSAFE_START = /^[-?:,[\]{}#&*!|>'"%@`]/;
 const UNSAFE_CHARS = /[\r\n\t]|:\s|:$|\s#|['"[\]{}]/;
 
 export function slugifyId(raw: string, fallback = 'item'): string {
