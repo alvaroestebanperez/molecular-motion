@@ -1,0 +1,228 @@
+# @author Álvaro Esteban Pérez
+# @category Gene expression
+# @poster assembly-80s
+schemaVersion: 7
+
+mechanism:
+  id: translation-initiation
+  name: Eukaryotic translation initiation and elongation
+  description: >
+    Cap-dependent translation initiation and early polypeptide elongation on a cytoplasmic mRNA.
+    The eIF4E–eIF4G cap-binding complex engages the 5′ cap and recruits the 40S small ribosomal
+    subunit loaded with initiator Met-tRNAi and eIF2. The pre-initiation complex scans the 5′ UTR
+    until it recognizes the AUG start codon, triggering initiation-factor release and joining of
+    the 60S large subunit to form the active 80S ribosome. With eEF1A delivering aminoacyl-tRNAs,
+    the 80S ribosome translocates 5′→3′ along the coding sequence while extending the nascent
+    polypeptide chain. Schematic: eIF1/eIF1A/eIF3/eIF4A/eIF5B, poly(A)-tail circularization via
+    PABP, individual A/P/E tRNA transitions and GTP hydrolysis cycles are omitted, and the growing
+    peptide is drawn as a chain attached to the 60S subunit.
+  references: [jackson-2010, hinnebusch-2014, dever-2012, reactome-translation]
+
+compartments: [cytoplasm]
+
+actors:
+  - id: mrna
+    type: rna
+    label: Mature mRNA
+    description: Capped cytoplasmic mRNA containing a 5′ UTR, AUG start codon and coding sequence.
+    compartment: cytoplasm
+    nucleic: { length: 72, form: single }
+    sites:
+      - { id: cap, span: [6, 12], label: 5′ m7G cap }
+      - { id: utr5, span: [14, 24], label: 5′ UTR }
+      - { id: aug, span: [28, 31], label: Start codon (AUG) }
+      - { id: start-footprint, span: [24, 34], label: Start-codon window }
+      - { id: cds-1, span: [34, 44], label: Early coding region }
+      - { id: cds-2, span: [44, 54], label: Mid coding region }
+  - id: eif4f
+    type: complex
+    label: eIF4E–eIF4G
+    description: Cap-binding initiation complex (eIF4E and scaffold eIF4G) that marks the 5′ end of the mRNA.
+    color: "#7c9cc4"
+    compartment: cytoplasm
+    footprint: { length: 6, form: single }
+    interfaces:
+      - { id: pic }
+  - id: s40
+    type: complex
+    label: 40S subunit
+    description: Small ribosomal subunit that scans the 5′ UTR and decodes codons along the mRNA.
+    color: "#d08a4e"
+    compartment: cytoplasm
+    footprint: { length: 10, form: single }
+    interfaces:
+      - { id: eif4f }
+      - { id: trna }
+      - { id: s60 }
+  - id: met-trna
+    type: complex
+    label: Met-tRNAi
+    description: Initiator methionyl-tRNA that base-pairs with the AUG start codon in the ribosomal P-site.
+    color: "#e0a03c"
+    compartment: cytoplasm
+    interfaces:
+      - { id: s40 }
+      - { id: eif2 }
+      - { id: p-site }
+  - id: eif2
+    type: protein
+    label: eIF2·GTP
+    description: Initiation factor delivering initiator Met-tRNAi to the 40S subunit; departs upon AUG recognition.
+    color: "#d5839a"
+    compartment: cytoplasm
+    interfaces:
+      - { id: trna }
+  - id: s60
+    type: complex
+    label: 60S subunit
+    description: Large ribosomal subunit carrying the peptidyl transferase centre; joins 40S to form the 80S ribosome.
+    color: "#8b78d0"
+    compartment: cytoplasm
+    initial: { activity: inactive }
+    interfaces:
+      - { id: s40 }
+      - { id: p-site }
+      - { id: eef }
+  - id: eef1a
+    type: protein
+    label: eEF1A
+    description: Elongation factor that delivers aminoacyl-tRNAs to the A-site of the translating 80S ribosome.
+    color: "#5aa9a0"
+    compartment: cytoplasm
+    interfaces:
+      - { id: ribosome }
+
+steps:
+  - id: mature-mrna
+    title: Mature cytoplasmic mRNA
+    summary: Exported mRNA carrying a 5′ cap, 5′ UTR and AUG start codon
+    description: >
+      After nuclear export, the mature single-stranded mRNA presents its 5′ m7G cap and 5′ UTR to
+      the cytoplasmic translation initiation machinery.
+    keyEvents:
+      - The single-stranded mRNA is ready in the cytoplasm
+      - The 5′ cap lies upstream of the 5′ UTR and AUG start codon
+    references: [jackson-2010]
+    actions: []
+
+  - id: cap-binding
+    title: 5′ cap recognition by eIF4E–eIF4G
+    summary: The cap-binding complex engages the 5′ end of the mRNA
+    description: >
+      eIF4E recognizes the 5′ m7G cap while its scaffold partner eIF4G prepares to recruit the 43S
+      pre-initiation complex (together with helicase eIF4A, not shown).
+    keyEvents:
+      - eIF4E–eIF4G occupies the 5′ cap of the mRNA
+    references: [jackson-2010, reactome-translation]
+    actions:
+      - { type: occupy, actor: eif4f, target: mrna.cap }
+
+  - id: pic-recruitment
+    title: 43S pre-initiation complex loading
+    summary: The 40S subunit loaded with eIF2·GTP and Met-tRNAi loads onto the 5′ UTR
+    description: >
+      Through eIF4G (bridged by eIF3 in cells), the 40S small ribosomal subunit carrying the
+      eIF2·GTP·Met-tRNAi ternary complex is recruited near the 5′ end of the mRNA.
+    keyEvents:
+      - The 40S subunit binds the 5′ UTR adjacent to eIF4E–eIF4G
+      - Initiator Met-tRNAi bound to eIF2·GTP sits on the 40S subunit
+    references: [jackson-2010, hinnebusch-2014]
+    actions:
+      - { type: occupy, actor: s40, target: mrna.utr5 }
+      - { type: bind, actor: s40, interface: eif4f, target: eif4f, targetInterface: pic }
+      - { type: bind, actor: met-trna, interface: s40, target: s40, targetInterface: trna }
+      - { type: bind, actor: eif2, interface: trna, target: met-trna, targetInterface: eif2 }
+
+  - id: start-recognition
+    title: Scanning and start-codon recognition
+    summary: The 40S complex scans 5′→3′ and arrests on the AUG start codon
+    description: >
+      The pre-initiation complex scans along the 5′ UTR in the 5′→3′ direction until the anticodon
+      of Met-tRNAi pairs with the AUG start codon, halting scanning and locking the reading frame.
+    keyEvents:
+      - The 40S subunit advances along the 5′ UTR onto the AUG start codon
+      - Met-tRNAi stays positioned over the start codon
+    references: [hinnebusch-2014, reactome-translation]
+    actions:
+      - { type: unbind, actor: s40, interface: eif4f }
+      - { type: vacate, actor: s40 }
+      - { type: occupy, actor: s40, target: mrna.start-footprint }
+
+  - id: assembly-80s
+    title: Factor release and 80S ribosome assembly
+    summary: Initiation factors depart and the 60S subunit joins to form the active 80S ribosome
+    description: >
+      Start-codon recognition triggers eIF2·GTP hydrolysis and departure of initiation factors,
+      clearing the intersubunit interface so the 60S large subunit can join the 40S subunit to
+      assemble the elongation-competent 80S ribosome.
+    keyEvents:
+      - eIF2 and the cap-binding complex leave the initiation site
+      - The 60S subunit joins the 40S subunit to form an active 80S ribosome
+      - Initiator Met-tRNAi remains seated in the P-site
+    references: [jackson-2010, hinnebusch-2014, reactome-translation]
+    actions:
+      - parallel:
+          - sequence:
+              - { type: unbind, actor: eif2 }
+              - { type: hide, actor: eif2 }
+          - sequence:
+              - { type: vacate, actor: eif4f }
+              - { type: hide, actor: eif4f }
+      - { type: unbind, actor: met-trna, interface: s40 }
+      - { type: bind, actor: s60, interface: s40, target: s40, targetInterface: s60 }
+      - { type: bind, actor: met-trna, interface: p-site, target: s60, targetInterface: p-site }
+      - { type: activate, actor: s60, by: s40 }
+
+  - id: elongation
+    title: Peptide synthesis and translocation
+    summary: eEF1A engages the 80S ribosome, which translocates along the coding sequence and grows a peptide
+    description: >
+      During elongation, eEF1A delivers cognate aminoacyl-tRNAs to the A-site, the 60S peptidyl
+      transferase centre forms peptide bonds, and the ribosome translocates 5′→3′ along the coding
+      sequence (driven by eEF2, not shown) as the initiator tRNA exits and a nascent polypeptide
+      emerges.
+    keyEvents:
+      - Initiator tRNA exits after initial peptide-bond formation
+      - eEF1A engages the translating 80S ribosome
+      - The ribosome advances along the coding sequence and begins a nascent polypeptide chain
+    references: [dever-2012]
+    actions:
+      - { type: unbind, actor: met-trna }
+      - { type: hide, actor: met-trna }
+      - { type: recruit, actor: eef1a, interface: ribosome, target: s60, targetInterface: eef }
+      - { type: vacate, actor: s40 }
+      - { type: occupy, actor: s40, target: mrna.cds-1 }
+      - { type: polymerize, actor: s60, product: Peptide, length: 4, by: s60 }
+
+  - id: processive-elongation
+    title: Processive elongation
+    summary: The 80S ribosome moves further 5′→3′ as the polypeptide chain lengthens
+    description: >
+      Repeated rounds of decoding, peptide-bond formation and translocation move the 80S ribosome
+      further down the coding sequence while the nascent polypeptide grows longer out of the 60S
+      exit tunnel.
+    keyEvents:
+      - The 80S ribosome translocates further along the mRNA coding sequence
+      - The nascent polypeptide chain grows longer on the 60S subunit
+    references: [dever-2012]
+    actions:
+      - { type: vacate, actor: s40 }
+      - { type: occupy, actor: s40, target: mrna.cds-2 }
+      - { type: polymerize, actor: s60, product: Peptide, length: 9, by: s60 }
+
+references:
+  - id: jackson-2010
+    citation: Jackson, Hellen & Pestova (2010) Nat Rev Mol Cell Biol
+    pmid: "20094052"
+    doi: 10.1038/nrm2838
+  - id: hinnebusch-2014
+    citation: Hinnebusch (2014) Annu Rev Biochem
+    pmid: "24499181"
+    doi: 10.1146/annurev-biochem-060713-035802
+  - id: dever-2012
+    citation: Dever & Green (2012) Cold Spring Harb Perspect Biol
+    pmid: "22751155"
+    doi: 10.1101/cshperspect.a013706
+  - id: reactome-translation
+    citation: Eukaryotic Translation Initiation
+    reactome: R-HSA-72613

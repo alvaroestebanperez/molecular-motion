@@ -1,0 +1,223 @@
+# @author Álvaro Esteban Pérez
+# @category DNA repair
+# @poster synapsis
+schemaVersion: 7
+
+mechanism:
+  id: nhej-repair
+  name: Non-homologous end joining (NHEJ)
+  description: >
+    Repair of a DNA double-strand break by classical non-homologous end joining without a
+    homologous template. A Ku70/Ku80 heterodimer threads onto each broken end and recruits
+    DNA-PKcs to form the DNA-PK holoenzyme. Trans-autophosphorylation of DNA-PKcs remodels the
+    synaptic complex and activates Artemis for end processing, before the XRCC4–XLF–DNA Ligase IV
+    complex bridges the ends and seals both strands. Schematic: the break is drawn as blunt, so
+    end resection or fill-in by Artemis and Pol λ/μ is not modelled, and long-range versus
+    short-range synaptic conformations are represented by the handover from DNA-PKcs to the
+    ligation complex.
+  references: [chang-2017, zhao-2020, reactome-nhej]
+
+compartments: [nucleus]
+
+actors:
+  - id: dna
+    type: dna
+    label: Chromosomal DNA
+    compartment: nucleus
+    nucleic: { length: 80 }
+    sites:
+      - { id: break, at: 40, label: Double-strand break }
+      - { id: left-end, span: [30, 40], strand: both, label: Left broken end }
+      - { id: right-end, span: [40, 50], strand: both, label: Right broken end }
+  - id: ku
+    type: complex
+    label: Ku70/Ku80
+    description: Ring-shaped heterodimer that binds broken DNA ends and recruits NHEJ factors.
+    color: "#5aa9a0"
+    compartment: nucleus
+    copies: 2
+    footprint: { length: 10, form: duplex }
+    interfaces:
+      - { id: dnapks }
+      - { id: ligase }
+  - id: dnapks
+    type: protein
+    label: DNA-PKcs
+    description: Catalytic subunit of DNA-dependent protein kinase; autophosphorylates in trans.
+    color: "#8b78d0"
+    compartment: nucleus
+    copies: 2
+    initial: { activity: inactive }
+    interfaces:
+      - { id: ku }
+      - { id: artemis }
+    sites:
+      - { id: abcde, label: ABCDE cluster }
+  - id: artemis
+    type: protein
+    label: Artemis
+    description: Endonuclease recruited and activated by DNA-PKcs to process incompatible DNA ends.
+    color: "#e0a03c"
+    compartment: nucleus
+    initial: { activity: inactive }
+    interfaces:
+      - { id: dnapks }
+  - id: lig4-complex
+    type: complex
+    label: XRCC4–XLF–LIG4
+    description: Core NHEJ ligation complex that aligns the broken ends and seals the phosphodiester backbone.
+    color: "#8fae86"
+    compartment: nucleus
+    interfaces:
+      - { id: ku, valence: 2 }
+
+steps:
+  - id: intact
+    title: Intact DNA
+    summary: Undamaged chromosomal duplex
+    description: >
+      Before damage occurs, the chromosomal double helix is intact and no end-joining factors are
+      bound.
+    keyEvents:
+      - Both strands of the duplex are continuous
+    references: [chang-2017]
+    actions: []
+
+  - id: break
+    title: Double-strand break
+    summary: Both strands are severed at the same locus
+    description: >
+      Ionising radiation, replication stress or programmed nucleases sever both strands of the
+      duplex, creating two exposed DNA ends.
+    keyEvents:
+      - A double-strand break interrupts both backbones
+      - Exposed ends require rapid protection against unscheduled resection
+    references: [chang-2017, reactome-nhej]
+    actions:
+      - { type: cleave, target: dna.break, lesion: double-strand-break }
+
+  - id: ku-binding
+    title: Ku70/Ku80 end binding
+    summary: A Ku heterodimer threads onto each broken end
+    description: >
+      Two Ku70/Ku80 ring heterodimers rapidly bind the left and right ends of the break. Ku shields
+      the ends from nucleolytic degradation and forms a loading platform for the rest of the NHEJ
+      machinery.
+    keyEvents:
+      - One Ku70/Ku80 heterodimer occupies each broken duplex end
+      - Broken ends are stabilized and protected from exonucleases
+    references: [chang-2017, zhao-2020]
+    actions:
+      - parallel:
+          - { type: occupy, actor: "ku#1", target: dna.left-end, strand: both }
+          - { type: occupy, actor: "ku#2", target: dna.right-end, strand: both }
+
+  - id: dnapk-assembly
+    title: DNA-PKcs recruitment and activation
+    summary: Ku recruits DNA-PKcs to form the active DNA-PK holoenzyme
+    description: >
+      Each DNA-bound Ku heterodimer recruits a copy of the serine/threonine kinase DNA-PKcs.
+      Engagement with the DNA ends activates both kinase domains and initiates long-range synapsis.
+    keyEvents:
+      - DNA-PKcs docks on each Ku70/Ku80 heterodimer
+      - End engagement switches on DNA-PKcs kinase activity
+    references: [zhao-2020, reactome-nhej]
+    actions:
+      - parallel:
+          - { type: recruit, actor: "dnapks#1", interface: ku, target: "ku#1", targetInterface: dnapks }
+          - { type: recruit, actor: "dnapks#2", interface: ku, target: "ku#2", targetInterface: dnapks }
+      - parallel:
+          - { type: activate, actor: "dnapks#1", by: dna }
+          - { type: activate, actor: "dnapks#2", by: dna }
+
+  - id: autophosphorylation
+    title: Autophosphorylation and Artemis activation
+    summary: DNA-PKcs autophosphorylates in trans and activates Artemis
+    description: >
+      The two DNA-PKcs molecules phosphorylate each other in trans across the ABCDE cluster,
+      promoting a conformational opening of the complex. DNA-PKcs also recruits and activates the
+      endonuclease Artemis to prepare incompatible ends for ligation (schematic: blunt ends here
+      require no nucleotide trimming).
+    keyEvents:
+      - Each DNA-PKcs phosphorylates its partner across the break
+      - Artemis is recruited to DNA-PKcs and activated for end processing
+    references: [chang-2017, zhao-2020]
+    actions:
+      - parallel:
+          - { type: phosphorylate, actor: "dnapks#1", site: abcde, by: "dnapks#2" }
+          - { type: phosphorylate, actor: "dnapks#2", site: abcde, by: "dnapks#1" }
+      - { type: recruit, actor: artemis, interface: dnapks, target: "dnapks#1", targetInterface: artemis }
+      - { type: activate, actor: artemis, by: "dnapks#1" }
+
+  - id: synapsis
+    title: Handover to XRCC4–XLF–LIG4
+    summary: Autophosphorylated DNA-PKcs dissociates and the ligation complex bridges both ends
+    description: >
+      Trans-autophosphorylation loosens DNA-PKcs and Artemis from the break, clearing the DNA ends
+      for short-range synapsis. The XRCC4–XLF–DNA Ligase IV complex engages both Ku heterodimers to
+      align the two broken ends closely for catalysis.
+    keyEvents:
+      - Autophosphorylated DNA-PKcs and Artemis leave the ends
+      - XRCC4–XLF–LIG4 bridges both Ku-bound ends in short-range synapsis
+    references: [zhao-2020, reactome-nhej]
+    actions:
+      - parallel:
+          - sequence:
+              - { type: unbind, actor: artemis }
+              - { type: hide, actor: artemis }
+          - sequence:
+              - { type: unbind, actor: "dnapks#1", interface: ku }
+              - { type: hide, actor: "dnapks#1" }
+          - sequence:
+              - { type: unbind, actor: "dnapks#2", interface: ku }
+              - { type: hide, actor: "dnapks#2" }
+      - { type: recruit, actor: lig4-complex, interface: ku, target: "ku#1", targetInterface: ligase }
+      - { type: recruit, actor: lig4-complex, interface: ku, target: "ku#2", targetInterface: ligase }
+
+  - id: ligation
+    title: Direct end ligation
+    summary: DNA Ligase IV seals both strands of the break
+    description: >
+      With both broken ends juxtaposed by XRCC4 and XLF, DNA Ligase IV catalyzes phosphodiester
+      bond formation across both strands, restoring duplex continuity without a sister template.
+    keyEvents:
+      - DNA Ligase IV seals the double-strand break directly
+      - Both strands of the chromosome are covalently continuous again
+    references: [chang-2017, reactome-nhej]
+    actions:
+      - { type: ligate, target: dna.break, by: lig4-complex }
+
+  - id: release
+    title: Disassembly and repaired DNA
+    summary: Repair factors dissociate from the sealed duplex
+    description: >
+      After ligation, the XRCC4–XLF–LIG4 complex releases and Ku70/Ku80 rings are cleared from the
+      intact duplex (in cells, via ubiquitination and p97/VCP extraction, not shown).
+    keyEvents:
+      - XRCC4–XLF–LIG4 dissociates from the repaired locus
+      - Ku70/Ku80 vacates the sealed duplex
+    references: [zhao-2020]
+    actions:
+      - parallel:
+          - sequence:
+              - { type: unbind, actor: lig4-complex }
+              - { type: hide, actor: lig4-complex }
+          - sequence:
+              - { type: vacate, actor: "ku#1" }
+              - { type: hide, actor: "ku#1" }
+          - sequence:
+              - { type: vacate, actor: "ku#2" }
+              - { type: hide, actor: "ku#2" }
+
+references:
+  - id: chang-2017
+    citation: Chang, Pannunzio, Adachi & Lieber (2017) Nat Rev Mol Cell Biol
+    pmid: "28512351"
+    doi: 10.1038/nrm.2017.48
+  - id: zhao-2020
+    citation: Zhao, Rothenberg, Ramsden & Lieber (2020) Nat Rev Mol Cell Biol
+    pmid: "33077940"
+    doi: 10.1038/s41580-020-00297-8
+  - id: reactome-nhej
+    citation: Nonhomologous End-Joining (NHEJ)
+    reactome: R-HSA-5693571
