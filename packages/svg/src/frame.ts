@@ -1,6 +1,6 @@
 import type { StrandId } from '@molecular-motion/core';
 import { coordinateMap, type ExcisedStretch } from './coordinate-map';
-import { helixPhase, markAway, markJoined, type SceneJoin, type SceneNucleicAcid, type SceneRange, type SceneStrandRange, type SceneStrandSpan, type SvgScene } from './scene';
+import { detectPairingLoops, helixPhase, markAway, markJoined, type SceneJoin, type SceneNucleicAcid, type ScenePairingLoop, type SceneRange, type SceneStrandRange, type SceneStrandSpan, type SvgScene } from './scene';
 
 /**
  * Animation of nucleic geometry between steps (ADR 0001). Everything here reads two geometries and a
@@ -9,7 +9,7 @@ import { helixPhase, markAway, markJoined, type SceneJoin, type SceneNucleicAcid
 
 /** A stretch paired across molecules: its span, and how far it has travelled from its own line (0) to its partner (1). */
 export interface FramePairingSegment { traveller: SceneStrandSpan; host: SceneStrandSpan; travel: number }
-export interface FramePairing { key: string; segments: FramePairingSegment[] }
+export interface FramePairing { key: string; segments: FramePairingSegment[]; loops?: ScenePairingLoop[] }
 
 /**
  * Everything the nucleic layers are drawn from at one instant. A settled step is one (`geometryFrame`),
@@ -26,7 +26,11 @@ export interface GeometryFrame {
 export const geometryFrame = (scene: Pick<SvgScene, 'width' | 'nucleicAcids' | 'pairings' | 'joins'>): GeometryFrame => ({
   width: scene.width,
   nucleicAcids: scene.nucleicAcids,
-  pairings: scene.pairings.map(({ key, segments }) => ({ key, segments: segments.map(({ traveller, host }) => ({ traveller, host, travel: 1 })) })),
+  pairings: scene.pairings.map(({ key, segments, loops }) => ({
+    key,
+    segments: segments.map(({ traveller, host }) => ({ traveller, host, travel: 1 })),
+    ...(loops?.length && { loops }),
+  })),
   ...(scene.joins?.length && { joins: scene.joins }),
 });
 
@@ -281,7 +285,11 @@ export function interpolateGeometry(from: GeometryFrame, to: GeometryFrame, t: n
     return share > NEAR ? [{ ...join, ...(share < 1 - NEAR && { share }) }] : [];
   });
   if (joins.length) markJoined(nucleicAcids, joins, to.width);
-  markAway(nucleicAcids, pairings.flatMap(pairing => pairing.segments.map(segment => segment.traveller)), to.width);
+  const resolvedPairings = pairings.map(pairing => {
+    const loops = detectPairingLoops(nucleicAcids, pairing.segments);
+    return loops.length ? { ...pairing, loops } : pairing;
+  });
+  markAway(nucleicAcids, resolvedPairings.flatMap(pairing => pairing.segments.map(segment => segment.traveller)), to.width, resolvedPairings);
   returnEnds(nucleicAcids, from.nucleicAcids, to.nucleicAcids, t);
-  return { width: to.width, nucleicAcids, pairings, ...(joins.length && { joins }) };
+  return { width: to.width, nucleicAcids, pairings: resolvedPairings, ...(joins.length && { joins }) };
 }

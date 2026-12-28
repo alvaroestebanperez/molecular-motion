@@ -4,7 +4,7 @@
 
 Every action a step can contain, as the compiler accepts it. For the rest of a document, see [the language](language.md).
 
-**Primitives** define every change of state: [`bind`](#bind) · [`unbind`](#unbind) · [`set-state`](#set-state) · [`modify`](#modify) · [`translocate`](#translocate) · [`synthesize`](#synthesize) · [`degrade`](#degrade) · [`cleave`](#cleave) · [`ligate`](#ligate) · [`resect`](#resect) · [`extend`](#extend) · [`unwind`](#unwind) · [`anneal`](#anneal) · [`occupy`](#occupy) · [`coat`](#coat) · [`vacate`](#vacate) · [`pair`](#pair) · [`unpair`](#unpair) · [`excise-interval`](#excise-interval) · [`reconnect-strands`](#reconnect-strands)
+**Primitives** define every change of state: [`bind`](#bind) · [`unbind`](#unbind) · [`set-state`](#set-state) · [`modify`](#modify) · [`translocate`](#translocate) · [`synthesize`](#synthesize) · [`degrade`](#degrade) · [`cleave`](#cleave) · [`ligate`](#ligate) · [`resect`](#resect) · [`extend`](#extend) · [`unwind`](#unwind) · [`anneal`](#anneal) · [`occupy`](#occupy) · [`coat`](#coat) · [`vacate`](#vacate) · [`pair`](#pair) · [`unpair`](#unpair) · [`excise-interval`](#excise-interval) · [`reconnect-strands`](#reconnect-strands) · [`join-strands`](#join-strands)
 
 **Aliases** are biological verbs that expand to a primitive and keep their own wording in captions: [`recruit`](#recruit) · [`invade`](#invade) · [`show`](#show) · [`hide`](#hide) · [`activate`](#activate) · [`inactivate`](#inactivate) · [`inhibit`](#inhibit) · [`phosphorylate`](#phosphorylate) · [`dephosphorylate`](#dephosphorylate) · [`ubiquitinate`](#ubiquitinate) · [`parylate`](#parylate) · [`polymerize`](#polymerize) · [`damage`](#damage) · [`excise`](#excise) · [`fill-gap`](#fill-gap) · [`repair`](#repair)
 
@@ -256,6 +256,19 @@ In captions: "reconnects with".
 | `target` | yes | `actor.site` | Site with a point coordinate (at) on one molecule. |
 | `with` | yes | `actor.site` | Site with a point coordinate (at) on the other molecule, which an alignment of orientation same puts opposite the target. |
 | `strand` |  | `top`, `bottom` | Strand to reconnect, the same on both molecules. Needed when a site is on both strands or names none. |
+
+### `join-strands`
+
+Create or remove a single directed 5′→3′ covalent bond between two nucleic-acid boundaries on the same strand polarity, without requiring a reciprocal join. Models 3′-flaps, 5′-flaps, asymmetric resolution and end-to-end ligation.
+
+In captions: "joins".
+
+| Field | Required | Value | Notes |
+|---|---|---|---|
+| `from` | yes | `actor.site` | Point site (at) whose 5′-side nucleotide donates its 3′ end (top: at − 1; bottom: at). |
+| `to` | yes | `actor.site` | Point site (at) whose 3′-side nucleotide donates its 5′ end (top: at; bottom: at − 1). |
+| `strand` |  | `top`, `bottom` | Strand to join, the same on both molecules. Needed when a site is on both strands or names none. |
+| `remove` |  | `true` or `false` | Remove an existing directed join between from and to instead of creating one. |
 
 ## Aliases
 

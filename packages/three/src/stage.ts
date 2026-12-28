@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { describeScene, geometryFrame, interpolateGeometry, type GeometryFrame, type SceneActor, type SvgScene } from '@molecular-motion/svg';
-import { drawActor, fade } from './actors';
+import { drawActor, fade, highlightActor } from './actors';
 import { Backdrop } from './backdrop';
 import { frameScene, type View } from './framing';
 import { clear, Kit, type Theme } from './kit';
@@ -17,12 +17,17 @@ export interface ThreeStageOptions {
   theme?: Theme | 'auto';
   /** A few degrees of idle movement, on by default. Off, the figure is only redrawn when something changes. */
   drift?: boolean;
+  /** Allow zooming with wheel / pinch within safe bounds. Off by default. */
+  zoom?: boolean;
+  /** Called when the reader selects an actor by clicking it, or clears selection by clicking empty space. */
+  onSelectActor?: (actorId: string | null) => void;
 }
 export interface ShowOptions { /** Move there from the scene on show; on by default. */ animate?: boolean }
 
 const STEP_MS = 900;
 const VIEW_MS = 1035;
 const ELEVATION = .15;
+const CLICK_SLOP = 6;
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
@@ -40,6 +45,7 @@ export class ThreeStage {
   private readonly world = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(20, 1, 100, 9000);
   private readonly controls: OrbitControls;
+  private readonly raycaster = new THREE.Raycaster();
   private readonly key = new THREE.DirectionalLight('#ffffff', 2.1);
   private readonly fill = new THREE.HemisphereLight('#ffffff', '#aab6d8', 2.5);
   private readonly rim = new THREE.DirectionalLight('#bcd2ff', 1.3);
@@ -54,15 +60,22 @@ export class ThreeStage {
   private readonly scheme = matchMedia('(prefers-color-scheme: dark)');
   private readonly observers: { disconnect(): void }[];
   private readonly drift: boolean;
+  private readonly zoom: boolean;
+  private readonly onSelectActor?: (actorId: string | null) => void;
   private theme: Theme | 'auto';
   private scene?: SvgScene;
   /** Nucleic acids as drawn now, and as they were when the running step began. */
   private frame?: GeometryFrame; private origin?: GeometryFrame; private started = -1;
   private view: View = { x0: 0, y0: 0, x1: 960, y1: 540 }; private viewFrom = this.view; private viewTo = this.view; private viewStarted = -1;
-  private visible = true; private dirty = true; private resting = 0;
+  private selectedActorId: string | null = null;
+  private pointerDown?: { id: number; x: number; y: number };
+  private visible = true; private dirty = true; private resting = 0; private disposed = false;
 
   constructor(container: HTMLElement, options: ThreeStageOptions = {}) {
-    this.theme = options.theme ?? 'auto'; this.drift = options.drift ?? true;
+    this.theme = options.theme ?? 'auto';
+    this.drift = options.drift ?? true;
+    this.zoom = options.zoom ?? false;
+    this.onSelectActor = options.onSelectActor;
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     this.renderer.toneMapping = THREE.NeutralToneMapping; this.renderer.shadowMap.enabled = true; this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.element.className = 'mm-three'; this.element.setAttribute('role', 'img');
@@ -74,23 +87,33 @@ export class ThreeStage {
     this.world.add(this.fill, this.key, this.key.target, this.rim, this.rim.target, this.backdrop.group, this.nucleic.group, this.marks); this.world.fog = this.fog;
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
-    Object.assign(this.controls, { enableZoom: false, enablePan: false, enableDamping: true, dampingFactor: .08, rotateSpeed: .6, minAzimuthAngle: -1.15, maxAzimuthAngle: 1.15, minPolarAngle: .75, maxPolarAngle: 2.1 });
+    Object.assign(this.controls, { enableZoom: this.zoom, enablePan: false, enableDamping: true, dampingFactor: .08, rotateSpeed: .6, minAzimuthAngle: -1.15, maxAzimuthAngle: 1.15, minPolarAngle: .75, maxPolarAngle: 2.1 });
     // A vertical swipe scrolls the page; only a sideways one turns the figure.
     this.renderer.domElement.style.touchAction = 'pan-y';
     this.controls.addEventListener('end', () => { clearTimeout(this.resting); this.resting = window.setTimeout(() => this.solveLabels(false), 260); });
+    this.renderer.domElement.addEventListener('pointerdown', this.onPointerDown);
+    this.renderer.domElement.addEventListener('pointerup', this.onPointerUp);
+    this.renderer.domElement.addEventListener('pointercancel', this.onPointerCancel);
+    this.element.addEventListener('keydown', this.onKeyDown);
 
     const resize = new ResizeObserver(() => this.resize()); resize.observe(this.element);
     const sight = new IntersectionObserver(entries => { this.visible = entries.at(-1)?.isIntersecting ?? true; this.dirty = true; }); sight.observe(this.element);
     const themes = new MutationObserver(this.followTheme);
-    for (let node: HTMLElement | null = container; node; node = node.parentElement) themes.observe(node, { attributes: true, attributeFilter: ['class', 'data-theme'] });
+    for (let node: HTMLElement | null = container; node; node = node.parentElement ?? (node.getRootNode() instanceof ShadowRoot ? (node.getRootNode() as ShadowRoot).host as HTMLElement : null)) {
+      themes.observe(node, { attributes: true, attributeFilter: ['class', 'data-theme'] });
+    }
     this.observers = [resize, sight, themes]; this.scheme.addEventListener('change', this.followTheme);
 
     this.applyTheme(this.resolveTheme()); this.turnTo(0, ELEVATION); this.resize();
     this.renderer.setAnimationLoop(now => this.tick(now));
   }
 
+  /** The currently selected actor id, or `null` if none is selected. */
+  get selectedActor(): string | null { return this.selectedActorId; }
+
   /** Draw `scene`, moving there from the one on show and closing in on what it contains. */
   show(scene: SvgScene, { animate = true }: ShowOptions = {}) {
+    if (this.disposed) return;
     const first = !this.scene; const moving = animate && !first && !this.stillness.matches;
     this.followTheme();
     this.element.setAttribute('aria-label', [scene.title, scene.description, describeScene(scene)].filter(Boolean).join('. '));
@@ -103,19 +126,118 @@ export class ThreeStage {
     this.labels.draw(scene); this.solveLabels(true); this.advance(moving ? 0 : 1);
   }
 
-  /** Back to the front view, after the reader has turned the figure. */
-  resetView() { this.turnTo(0, ELEVATION); this.solveLabels(false); }
+  /** Highlight `actorId` in the 3D scene and on its label, or clear selection with `null`. */
+  selectActor(actorId: string | null) {
+    if (this.disposed) return;
+    const previous = this.selectedActorId;
+    this.selectedActorId = actorId;
+    if (actorId === null) this.element.removeAttribute('data-selected-actor');
+    else this.element.setAttribute('data-selected-actor', actorId);
+    if (previous && previous !== actorId) {
+      const item = this.placed.get(previous);
+      if (item) { highlightActor(this.kit, item.group, item.actor, false); fade(item.group, item.alpha, !!item.actor.ghost); }
+    }
+    if (actorId) {
+      const item = this.placed.get(actorId);
+      if (item && !item.leaving) { highlightActor(this.kit, item.group, item.actor, true); fade(item.group, item.alpha, !!item.actor.ghost); }
+    }
+    this.labels.setSelected(actorId);
+    this.dirty = true;
+  }
 
-  setTheme(theme: Theme | 'auto') { this.theme = theme; this.followTheme(); }
+  /** Back to the front view, after the reader has turned or zoomed the figure. */
+  resetView() { if (this.disposed) return; this.turnTo(0, ELEVATION); this.solveLabels(false); }
+
+  setTheme(theme: Theme | 'auto') { if (this.disposed) return; this.theme = theme; this.followTheme(); }
+
+  /** Render the current frame and return the WebGL canvas encoded as a data URL. */
+  toDataURL(type = 'image/png', quality?: number): string {
+    if (this.disposed) throw new Error('Cannot capture a disposed ThreeStage');
+    this.draw();
+    return this.renderer.domElement.toDataURL(type, quality);
+  }
+
+  /** Render the current frame and return the WebGL canvas encoded as a PNG `Blob`. */
+  capturePng(): Promise<Blob> {
+    if (this.disposed) return Promise.reject(new Error('Cannot capture a disposed ThreeStage'));
+    this.draw();
+    return new Promise<Blob>((resolve, reject) => {
+      if (typeof this.renderer.domElement.toBlob !== 'function') {
+        reject(new Error('Canvas toBlob is not available'));
+        return;
+      }
+      this.renderer.domElement.toBlob(blob => {
+        if (blob) resolve(blob);
+        else reject(new Error('Could not capture PNG from WebGL canvas'));
+      }, 'image/png');
+    });
+  }
 
   /** Remove the figure and free its GPU memory. The stage cannot be used again. */
   dispose() {
-    this.renderer.setAnimationLoop(null); clearTimeout(this.resting); this.controls.dispose();
+    if (this.disposed) return;
+    this.disposed = true;
+    this.renderer.setAnimationLoop(null); clearTimeout(this.resting);
+    this.renderer.domElement.removeEventListener('pointerdown', this.onPointerDown);
+    this.renderer.domElement.removeEventListener('pointerup', this.onPointerUp);
+    this.renderer.domElement.removeEventListener('pointercancel', this.onPointerCancel);
+    this.element.removeEventListener('keydown', this.onKeyDown);
+    this.controls.dispose();
     for (const observer of this.observers) observer.disconnect();
     this.scheme.removeEventListener('change', this.followTheme);
     for (const { group } of this.placed.values()) clear(group);
     clear(this.marks); this.backdrop.dispose(); this.nucleic.dispose(); this.kit.dispose(); this.key.dispose();
     this.renderer.dispose(); this.renderer.forceContextLoss(); this.element.remove();
+  }
+
+  // ---- Selection ----
+  private readonly onPointerDown = (event: PointerEvent) => {
+    if (event.button !== 0 || !event.isPrimary) return;
+    this.pointerDown = { id: event.pointerId, x: event.clientX, y: event.clientY };
+  };
+  private readonly onPointerCancel = (event: PointerEvent) => {
+    if (this.pointerDown?.id === event.pointerId) this.pointerDown = undefined;
+  };
+  private readonly onPointerUp = (event: PointerEvent) => {
+    const down = this.pointerDown;
+    if (!down || down.id !== event.pointerId) return;
+    this.pointerDown = undefined;
+    if (Math.hypot(event.clientX - down.x, event.clientY - down.y) > CLICK_SLOP) return;
+    const hit = this.pickActor(event.clientX, event.clientY);
+    const next = hit !== null && hit === this.selectedActorId ? null : hit;
+    if (next === this.selectedActorId) return;
+    this.selectActor(next);
+    this.onSelectActor?.(next);
+  };
+  private readonly onKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || this.selectedActorId === null) return;
+    this.selectActor(null);
+    this.onSelectActor?.(null);
+  };
+  private pickActor(clientX: number, clientY: number): string | null {
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    if (rect.width > 0 && rect.height > 0) {
+      const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, 1 - ((clientY - rect.top) / rect.height) * 2);
+      this.world.updateMatrixWorld();
+      this.camera.updateMatrixWorld();
+      this.raycaster.setFromCamera(ndc, this.camera);
+      const meshes: THREE.Object3D[] = [];
+      const owner = new Map<THREE.Object3D, string>();
+      for (const [id, item] of this.placed) {
+        if (item.actor.ghost || item.leaving) continue;
+        item.group.traverse(child => {
+          if (child instanceof THREE.Mesh && !child.userData.ink) {
+            meshes.push(child);
+            owner.set(child, id);
+          }
+        });
+      }
+      if (meshes.length) {
+        const [hit] = this.raycaster.intersectObjects(meshes, false);
+        if (hit) return owner.get(hit.object) ?? null;
+      }
+    }
+    return this.labels.actorAt(clientX, clientY);
   }
 
   // ---- Theme ----
@@ -154,6 +276,8 @@ export class ThreeStage {
   }
   private fit() {
     const target = this.aimAt(this.camera, this.view); this.controls.target.copy(target); const { x, y } = target; const away = this.distance(this.view);
+    this.controls.minDistance = Math.max(320, away * .45);
+    this.controls.maxDistance = Math.min(this.camera.far * .75, away * 2.2);
     // Aerial perspective: what lies behind the plane of the figure recedes into the background.
     this.fog.near = away + 5; this.fog.far = away + 330;
     this.key.position.set(x - 330, y + 760, 620); this.key.target.position.set(x, y, 0); this.rim.position.set(x + 500, y - 120, -700); this.rim.target.position.set(x, y, 0);
@@ -167,7 +291,9 @@ export class ThreeStage {
   }
   /** Place labels for the view the camera is heading to, so they do not chase it. */
   private solveLabels(jump: boolean) {
-    const camera = this.camera.clone(); this.aimAt(camera, this.viewStarted >= 0 ? this.viewTo : this.view);
+    const camera = this.camera.clone();
+    if (this.viewStarted >= 0) this.aimAt(camera, this.viewTo);
+    else camera.updateMatrixWorld();
     this.labels.solve(camera, jump); this.dirty = true;
   }
 
@@ -177,12 +303,21 @@ export class ThreeStage {
     for (const actor of scene.actors) {
       const signature = JSON.stringify([actor.actor, actor.type, actor.radius, actor.color, actor.activity, actor.molecule, actor.membrane, actor.chain, actor.tags, actor.badges, actor.mirrored, actor.visual, actor.ghost]);
       const previous = this.placed.get(actor.id); const to = new THREE.Vector3(actor.x, -actor.y, actor.ghost ? -50 : 0); const alphaTo = actor.ghost ? .16 : 1;
-      if (previous?.signature === signature) { Object.assign(previous, { actor, from: previous.at.clone(), to, alphaFrom: previous.alpha, alphaTo, leaving: false }); continue; }
+      if (previous?.signature === signature) {
+        Object.assign(previous, { actor, from: previous.at.clone(), to, alphaFrom: previous.alpha, alphaTo, leaving: false });
+        highlightActor(this.kit, previous.group, actor, actor.id === this.selectedActorId);
+        continue;
+      }
       if (previous) { this.world.remove(previous.group); clear(previous.group); }
-      const group = drawActor(this.kit, actor); this.world.add(group); const at = previous?.at ?? to.clone(); const alpha = previous?.alpha ?? 0;
+      const group = drawActor(this.kit, actor);
+      if (actor.id === this.selectedActorId) highlightActor(this.kit, group, actor, true);
+      this.world.add(group); const at = previous?.at ?? to.clone(); const alpha = previous?.alpha ?? 0;
       this.placed.set(actor.id, { group, actor, signature, from: at.clone(), to, at, alphaFrom: alpha, alphaTo, alpha, leaving: false });
     }
-    for (const [id, item] of this.placed) if (!seen.has(id)) Object.assign(item, { from: item.at.clone(), to: item.at.clone().add(new THREE.Vector3(0, 26, 0)), alphaFrom: item.alpha, alphaTo: 0, leaving: true });
+    for (const [id, item] of this.placed) if (!seen.has(id)) {
+      highlightActor(this.kit, item.group, item.actor, false);
+      Object.assign(item, { from: item.at.clone(), to: item.at.clone().add(new THREE.Vector3(0, 26, 0)), alphaFrom: item.alpha, alphaTo: 0, leaving: true });
+    }
   }
 
   // ---- Per frame ----
@@ -219,7 +354,14 @@ export class ThreeStage {
     }
     for (const mark of this.marks.children) if (mark instanceof THREE.Sprite) mark.material.opacity = mark.userData.opacity * (seconds === undefined ? 1 : .8 + .2 * Math.sin(seconds * 2.4));
   }
-  private draw() { this.dirty = this.labels.update(this.camera); this.renderer.render(this.world, this.camera); }
+  private draw() {
+    if (this.zoom) {
+      const away = this.camera.position.distanceTo(this.controls.target);
+      this.fog.near = away + 5; this.fog.far = away + 330;
+    }
+    this.dirty = this.labels.update(this.camera);
+    this.renderer.render(this.world, this.camera);
+  }
 }
 
 /** Whether this browser can draw a `ThreeStage`. False where there is no DOM. */

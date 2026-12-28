@@ -38,6 +38,15 @@ npm install
 npm run dev
 ```
 
+While working, these two take about a second:
+
+```bash
+npm run lint
+npm run typecheck:fast
+```
+
+Both use [Bun](https://bun.com/docs/lint), which `npm install` adds as a development dependency. The packages, the tests and `npm run typecheck` still run on Node.js and `tsc`.
+
 Run the complete validation suite before submitting a pull request:
 
 ```bash
@@ -120,7 +129,7 @@ npm only lets a trusted publisher be configured on a package that already exists
    | Workflow filename | `release.yml` |
    | Environment name | *(empty)* |
 
-   The filename is the name only, without a path. The workflow uses no GitHub environment.
+   The filename is the name only, without a path. The workflow uses no GitHub environment. Under *Allowed actions*, enable **Allow `npm publish`** (npm defaults new trusted publishers to staged publishing only).
 3. **Close the other ways in.** In the *Publishing access* settings of each package, select *Require two-factor authentication and disallow tokens*.
 4. **Merge the pull request that adds the workflow**, then release `0.1.0` as above.
 

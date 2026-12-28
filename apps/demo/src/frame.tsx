@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { instanceDefinition } from '@molecular-motion/core';
+import { mechanismReservation } from '@molecular-motion/svg';
 import { MechanismStage, PlaybackControls, useMechanismPlayer, useMolecularMotionStyles } from '@molecular-motion/react';
 import { EXAMPLES, PROTEIN_VISUALS } from './examples';
 import { frameOptions, openFrame } from './iframe';
 import { Logo } from './Logo';
+import { ThreeFigure, useStageView, ViewSwitch } from './ThreeFigure';
 import './frame.css';
 
 const options = frameOptions(location.search);
@@ -17,20 +19,38 @@ function Player({ definition, stepIndex, edit }: Frame) {
     initialStep: stepIndex,
     autoplay: options.autoplay && !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   });
+  const view = useStageView({ initial: options.view, remember: false });
   const [selected, setSelected] = useState<string | null>(null);
+  const reservation = useMemo(() => mechanismReservation(player.mechanism), [player.mechanism]);
   const actor = selected ? instanceDefinition(definition, selected) : undefined;
   const { step } = player.snapshot;
+  const navigate = useCallback((direction: -1 | 1) => {
+    player.setPlaying(false);
+    direction === 1 ? player.next() : player.previous();
+  }, [player]);
   useEffect(() => { setSelected(null); }, [player.stepIndex]);
   useEffect(() => { document.title = definition.mechanism.name + ' · Molecular Motion'; }, [definition]);
 
   return <>
     <header aria-live={player.playing ? 'off' : 'polite'}>
       <div><p>{definition.mechanism.name}</p><h1>{step.title}</h1></div>
-      <span>Step {player.stepIndex + 1} / {player.length}</span>
+      <div className="frame__meta">
+        <ViewSwitch view={view} onChange={() => setSelected(null)} />
+        <span className="frame__count">Step {player.stepIndex + 1} / {player.length}</span>
+      </div>
     </header>
-    <MechanismStage mechanism={player.mechanism} stepIndex={player.stepIndex} ghosts={player.upcoming}
+    {view.three ? <ThreeFigure
+      three={view.three}
+      snapshot={player.snapshot}
+      proteinVisuals={PROTEIN_VISUALS[definition.mechanism.id]}
+      reservation={reservation}
+      selectedActor={selected}
+      onSelectActor={setSelected}
+      onNavigate={navigate}
+      onError={view.fail}
+    /> : <MechanismStage mechanism={player.mechanism} stepIndex={player.stepIndex} ghosts={player.upcoming}
       proteinVisuals={PROTEIN_VISUALS[definition.mechanism.id]} selectedActor={selected} onSelectActor={setSelected}
-      onNavigate={direction => { player.setPlaying(false); direction === 1 ? player.next() : player.previous(); }} />
+      onNavigate={navigate} />}
     {actor && <div role="status"><strong>{actor.label ?? actor.id}</strong>{actor.description && ' — ' + actor.description}</div>}
     {options.controls ? <PlaybackControls player={player} /> : options.autoplay &&
       <button className="pause" type="button" onClick={() => {

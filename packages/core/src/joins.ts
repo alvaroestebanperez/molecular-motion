@@ -234,6 +234,21 @@ export function joinedTo(state: Pick<MechanismState, 'joins'>, acid: string): st
 export const joinsAt = (state: Pick<MechanismState, 'joins'>, point: StrandPoint): StrandJoin[] =>
   storedJoins(state).filter(item => samePoint(item.from, point) || samePoint(item.to, point));
 
+/** The stored join leaving boundary `from`, if any (X3: at most one). */
+export const joinLeaving = (state: Pick<MechanismState, 'joins'>, from: StrandPoint): StrandJoin | undefined =>
+  storedJoins(state).find(item => samePoint(item.from, from));
+
+/** The stored join arriving at boundary `to`, if any (X3: at most one). */
+export const joinArriving = (state: Pick<MechanismState, 'joins'>, to: StrandPoint): StrandJoin | undefined =>
+  storedJoins(state).find(item => samePoint(item.to, to));
+
+/** True when both directions of a reciprocal pair (`a → b` and `b → a`) are stored. */
+export const hasReciprocalJoin = (state: Pick<MechanismState, 'joins'>, a: StrandPoint, b: StrandPoint): boolean => {
+  const list = state.joins?.[pairingKey(a, b)] ?? [];
+  return list.some(item => samePoint(item.from, a) && samePoint(item.to, b))
+    && list.some(item => samePoint(item.from, b) && samePoint(item.to, a));
+};
+
 /** Every boundary of a molecule that takes part in a join, with the molecule on the other side of it. */
 export function joinedBoundaries(state: Pick<MechanismState, 'joins'>, acid: string): Array<StrandPoint & { with: string }> {
   const out: Array<StrandPoint & { with: string }> = [];
@@ -270,10 +285,29 @@ export function toggleJoins(state: Pick<MechanismState, 'joins'>, a: StrandPoint
   const key = pairingKey(a, b);
   const list = state.joins?.[key] ?? [];
   const pair = (item: StrandJoin) => (samePoint(item.from, a) && samePoint(item.to, b)) || (samePoint(item.from, b) && samePoint(item.to, a));
-  const undo = list.some(pair);
+  const undo = hasReciprocalJoin(state, a, b);
   const next = normalizeJoins(undo ? list.filter(item => !pair(item)) : [...list, { from: { ...a }, to: { ...b } }, { from: { ...b }, to: { ...a } }]);
   const joins = { ...state.joins };
   if (next.length) joins[key] = next; else delete joins[key];
   if (Object.keys(joins).length) state.joins = joins; else delete state.joins;
   return undo ? 'undone' : 'joined';
+}
+
+/** Add a single directed join `from → to` (RFC 0009). Caller has checked X3 and nucleotide existence. */
+export function addJoin(state: Pick<MechanismState, 'joins'>, from: StrandPoint, to: StrandPoint): void {
+  const key = pairingKey(from, to);
+  const list = state.joins?.[key] ?? [];
+  state.joins = { ...state.joins, [key]: normalizeJoins([...list, { from: { ...from }, to: { ...to } }]) };
+}
+
+/** Remove a single directed join `from → to` (RFC 0009). Returns false if it was not present. */
+export function removeJoin(state: Pick<MechanismState, 'joins'>, from: StrandPoint, to: StrandPoint): boolean {
+  const key = pairingKey(from, to);
+  const list = state.joins?.[key] ?? [];
+  const next = normalizeJoins(list.filter(item => !(samePoint(item.from, from) && samePoint(item.to, to))));
+  if (next.length === list.length) return false;
+  const joins = { ...state.joins };
+  if (next.length) joins[key] = next; else delete joins[key];
+  if (Object.keys(joins).length) state.joins = joins; else delete state.joins;
+  return true;
 }

@@ -1,10 +1,11 @@
 import { builtinRegistry } from './actions';
 import { COMPARTMENT_KINDS } from './compartments';
+import { CURRENT_SCHEMA_VERSION } from './migrate';
 import { BASE_FIELDS, type ActionRegistry, type FieldSpec } from './registry';
 
 type JsonSchema = Record<string, unknown>;
 
-/** Where the JSON Schema of every version is served: `<base>/v7.json`. The demo site publishes them there. */
+/** Where the JSON Schema of every version is served: `<base>/v8.json`. The demo site publishes them there. */
 export const SCHEMA_BASE_URL = 'https://molecular-motion.alvaroesteban.dev/schema';
 
 const ID = '^[a-z][a-z0-9-]*$';
@@ -47,13 +48,13 @@ export function toJsonSchema(registry: ActionRegistry = builtinRegistry): JsonSc
 
   return {
     $schema: 'https://json-schema.org/draft/2020-12/schema',
-    $id: `${SCHEMA_BASE_URL}/v7.json`,
+    $id: `${SCHEMA_BASE_URL}/v${CURRENT_SCHEMA_VERSION}.json`,
     title: 'Molecular Motion mechanism',
     type: 'object',
     required: ['schemaVersion', 'mechanism', 'actors', 'steps'],
     additionalProperties: false,
     properties: {
-      schemaVersion: { const: 7 },
+      schemaVersion: { const: CURRENT_SCHEMA_VERSION },
       mechanism: {
         type: 'object',
         required: ['id', 'name'],
@@ -220,6 +221,29 @@ export function toJsonSchema(registry: ActionRegistry = builtinRegistry): JsonSc
           },
         },
       },
+      stepFocus: {
+        type: 'object',
+        additionalProperties: false,
+        description: 'Semantic camera focus for this step (RFC 0010): names biological entities, never pixels or camera coordinates.',
+        anyOf: [{ required: ['actors'] }, { required: ['target'] }],
+        properties: {
+          actors: { type: 'array', minItems: 1, uniqueItems: true, items: { $ref: '#/$defs/instance' }, description: 'Actor instances or nucleic acids to keep in frame.' },
+          target: { type: 'string', pattern: REFERENCE, description: 'Focal actor instance or site (actor or actor.site).' },
+          span: { $ref: '#/$defs/range', description: 'Optional interbase interval [from, to] on a nucleic acid named by target.' },
+        },
+      },
+      stepAnnotation: {
+        type: 'object',
+        required: ['target', 'text'],
+        additionalProperties: false,
+        description: 'Scene-anchored annotation attached to a step (RFC 0010).',
+        properties: {
+          id: { type: 'string', minLength: 1, description: 'Optional stable key across steps, unique within the step.' },
+          target: { type: 'string', pattern: REFERENCE, description: 'Actor instance or site (actor or actor.site) this annotation points to.' },
+          text: { type: 'string', minLength: 1, description: 'Human-readable annotation text.' },
+          emphasis: { enum: ['note', 'alert'], description: 'Visual emphasis: note (default) or alert.' },
+        },
+      },
       step: {
         type: 'object',
         required: ['id', 'title', 'actions'],
@@ -231,6 +255,8 @@ export function toJsonSchema(registry: ActionRegistry = builtinRegistry): JsonSc
           description: { type: 'string' },
           keyEvents: { type: 'array', items: { type: 'string', minLength: 1 } },
           references: { $ref: '#/$defs/referenceIds' },
+          focus: { $ref: '#/$defs/stepFocus' },
+          annotations: { type: 'array', items: { $ref: '#/$defs/stepAnnotation' } },
           duration: { type: 'number', minimum: 0 },
           actions: { type: 'array', items: { $ref: '#/$defs/node' } },
         },

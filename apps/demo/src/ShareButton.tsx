@@ -33,7 +33,7 @@ function ShareDialog({ snapshot, examples, definition, onClose }: DialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [embed, setEmbed] = useState(false);
   const [start, setStart] = useState(snapshot.stepIndex);
-  const [options, setOptions] = useState<FrameOptions>({ theme: 'auto', autoplay: false, controls: true });
+  const [options, setOptions] = useState<FrameOptions>({ theme: 'auto', view: '3d', autoplay: false, controls: true });
   const [url, setUrl] = useState('');
   const [error, setError] = useState('');
   const builtIn = examples.some(example => example.source === snapshot.source);
@@ -71,6 +71,11 @@ function ShareDialog({ snapshot, examples, definition, onClose }: DialogProps) {
       <label>Theme
         <select value={options.theme} onChange={event => setOptions({ ...options, theme: event.target.value as FrameOptions['theme'] })}>
           <option value="auto">Auto</option><option value="light">Light</option><option value="dark">Dark</option>
+        </select>
+      </label>
+      <label>View
+        <select value={options.view} onChange={event => setOptions({ ...options, view: event.target.value as FrameOptions['view'] })}>
+          <option value="3d">3D</option><option value="2d">2D</option>
         </select>
       </label>
       <label><input type="checkbox" checked={options.controls} onChange={event => setOptions({ ...options, controls: event.target.checked })} /> Show controls</label>

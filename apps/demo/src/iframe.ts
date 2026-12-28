@@ -3,6 +3,7 @@ import { openShare, type ShareExample } from './share';
 
 export interface FrameOptions {
   theme: 'auto' | 'light' | 'dark';
+  view: '3d' | '2d';
   autoplay: boolean;
   controls: boolean;
 }
@@ -10,8 +11,10 @@ export interface FrameOptions {
 export function frameOptions(query: string): FrameOptions {
   const params = new URLSearchParams(query);
   const theme = params.get('theme');
+  const view = params.get('view');
   return {
     theme: theme === 'light' || theme === 'dark' ? theme : 'auto',
+    view: view === '2d' ? '2d' : '3d',
     autoplay: params.get('autoplay') === '1',
     controls: params.get('controls') !== '0',
   };
@@ -22,6 +25,7 @@ export function frameUrl(shareLink: string, options: FrameOptions) {
   const link = new URL(shareLink);
   const frame = new URL('/embed/', link);
   if (options.theme !== 'auto') frame.searchParams.set('theme', options.theme);
+  if (options.view === '2d') frame.searchParams.set('view', '2d');
   if (options.autoplay) frame.searchParams.set('autoplay', '1');
   if (!options.controls) frame.searchParams.set('controls', '0');
   frame.hash = link.hash.replace(/^#\/playground\/(example\/)?/, '#/');

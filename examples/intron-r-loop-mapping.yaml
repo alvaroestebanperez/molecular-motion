@@ -1,0 +1,149 @@
+# @author Álvaro Esteban Pérez
+# @category Gene expression
+# @poster r-loop-hybridization
+schemaVersion: 8
+
+mechanism:
+  id: intron-r-loop-mapping
+  name: Intron discovery by R-loop hybridization
+  description: >
+    Split eukaryotic genes were discovered in 1977 by hybridizing mature spliced mRNA back to its
+    denatured genomic DNA template. Because the spliceosome has excised the intron from the mRNA
+    without altering the genomic locus, exons 1 and 2 hybridize continuously to their complementary
+    genomic segments while the spliced mRNA bridges across the unpaired intervening genomic intron
+    as a continuous pairing loop. Schematic: one internal intron and two flanking exons are shown
+    to illustrate the classic electron-microscopy R-loop assay.
+  references: [berget-1977, chow-1977]
+
+compartments: [nucleus]
+
+actors:
+  - id: gene
+    type: dna
+    label: Genomic DNA
+    description: Genomic locus containing exon 1, an intervening intron, and exon 2.
+    compartment: nucleus
+    nucleic: { length: 72 }
+    position: { x: 480, y: 215 }
+    sites:
+      - { id: exon1, span: [8, 26], label: Exon 1 }
+      - { id: intron, span: [26, 46], label: Genomic intron }
+      - { id: exon2, span: [46, 64], label: Exon 2 }
+      - { id: locus, span: [8, 64], label: Gene locus }
+  - id: mrna
+    type: rna
+    label: mRNA
+    description: Transcript originating from the gene locus; after splicing, exon 1 and exon 2 are covalently joined with the intron excised.
+    color: "#2a9d8f"
+    compartment: nucleus
+    nucleic: { length: 72 }
+    position: { x: 480, y: 385 }
+    sites:
+      - { id: exon1, span: [8, 26], label: Exon 1 }
+      - { id: splice-5p, at: 26, label: 5′ splice site }
+      - { id: intron, span: [26, 46], label: Intron }
+      - { id: exon2, span: [46, 64], label: Exon 2 }
+  - id: spliceosome
+    type: complex
+    label: Spliceosome
+    description: Ribonucleoprotein complex that excises the intron and ligates exon 1 directly to exon 2.
+    color: "#8b78d0"
+    compartment: nucleus
+    initial: { activity: inactive }
+
+alignments:
+  - id: gene-transcript
+    between: [mrna, gene]
+    range: [8, 64]
+
+steps:
+  - id: pre-mrna
+    title: Genomic gene and unspliced pre-mRNA
+    summary: Both the genomic duplex and primary transcript carry the intron
+    description: >
+      Before splicing, the primary pre-mRNA transcript is colinear with the genomic DNA locus,
+      containing exon 1 (8–26), the intervening intron (26–46), and exon 2 (46–64).
+    keyEvents:
+      - Genomic DNA carries two exons separated by an intron
+      - Unspliced pre-mRNA retains the full intervening sequence
+    references: [berget-1977, chow-1977]
+    actions: []
+
+  - id: splicing
+    title: Spliceosome excises the intron
+    summary: Exons 1 and 2 become covalent neighbours in the mature mRNA
+    description: >
+      The spliceosome assembles on the pre-mRNA intron, excises coordinates 26–46, and joins exon 1
+      directly to exon 2 without renumbering coordinates.
+    keyEvents:
+      - Spliceosome binds and removes the 20-nt intron from the transcript
+      - Exon 1 and exon 2 are now covalently continuous in the mature mRNA
+    references: [berget-1977]
+    focus: { target: mrna.splice-5p, actors: [mrna, spliceosome] }
+    annotations:
+      - { id: splice-junction, target: mrna.splice-5p, text: "Intron excised; exons joined", emphasis: note }
+    actions:
+      - { type: bind, actor: spliceosome, target: mrna.splice-5p }
+      - { type: activate, actor: spliceosome, by: mrna }
+      - { type: excise-interval, target: mrna.intron, by: spliceosome }
+
+  - id: denaturation
+    title: Genomic duplex denaturation
+    summary: Heating separates the genomic strands to expose the template
+    description: >
+      The spliceosome departs and the genomic DNA duplex is denatured across the gene locus,
+      exposing the template strand for hybridization with the mature mRNA.
+    keyEvents:
+      - Spliceosome leaves the mature mRNA
+      - The genomic duplex unwinds across exon 1, the intron, and exon 2
+    references: [berget-1977, chow-1977]
+    actions:
+      - { type: unbind, actor: spliceosome, target: mrna }
+      - { type: hide, actor: spliceosome }
+      - { type: unwind, target: gene.locus }
+
+  - id: r-loop-hybridization
+    title: Spliced mRNA hybridizes across both exons
+    summary: Mature mRNA pairs with exon 1 and exon 2, bridging the genomic intron
+    description: >
+      Under R-loop hybridization conditions, exon 1 and exon 2 of the mature mRNA anneal to their
+      matching regions on the genomic template strand. Because those two exons are covalently
+      joined in the mRNA, the transcript bridges continuously across the excised junction while the
+      unmatched genomic intron remains single-stranded.
+    keyEvents:
+      - Mature mRNA pairs with genomic exon 1 (8–26) and exon 2 (46–64)
+      - A continuous pairing loop bridges the splice junction across the unpaired genomic intron
+    references: [berget-1977, chow-1977]
+    focus: { actors: [gene, mrna], target: gene.locus }
+    annotations:
+      - { id: m-loop, target: mrna.exon1, text: "Mature mRNA bridges both exons", emphasis: note }
+      - { id: g-intron, target: gene.intron, text: "Unpaired genomic intron", emphasis: alert }
+    actions:
+      - { type: pair, target: mrna.exon1, with: gene }
+      - { type: pair, target: mrna.exon2, with: gene }
+
+  - id: intron-mapping
+    title: Close-up of the unpaired genomic intron
+    summary: The unpaired DNA loop proves that eukaryotic genes are split
+    description: >
+      Focusing on the central region reveals the diagnostic signature observed by electron
+      microscopy in 1977: the genomic intron has no complementary sequence left in the mature mRNA
+      and remains unhybridized between the two RNA–DNA exon duplexes.
+    keyEvents:
+      - Coordinates 26–46 on the genomic template remain unpaired between exons 1 and 2
+      - The continuous spliced mRNA spans directly from exon 1 into exon 2
+    references: [berget-1977, chow-1977]
+    focus: { target: gene.intron }
+    annotations:
+      - { id: split-gene, target: gene.intron, text: "Unpaired intron proves split genes", emphasis: alert }
+    actions: []
+
+references:
+  - id: berget-1977
+    citation: Berget, Moore & Sharp (1977) PNAS
+    pmid: "269393"
+    doi: 10.1073/pnas.74.8.3171
+  - id: chow-1977
+    citation: Chow, Gelinas, Broker & Roberts (1977) Cell
+    pmid: "890735"
+    doi: 10.1016/0092-8674(77)90180-5

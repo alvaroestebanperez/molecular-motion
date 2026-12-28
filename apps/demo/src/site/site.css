@@ -64,6 +64,22 @@ h3 { font-size: 17px; }
 .figure figure > svg { display: block; width: 100%; height: auto; }
 .figure figcaption { margin-top: 8px; color: var(--muted); font-size: 14px; text-align: center; }
 .figure .mm-player { border: 0; }
+.figure .mm-player__bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.figure .mm-player__bar .mm-player__eyebrow { margin: 0; }
+.view-switch { display: flex; align-items: center; gap: 10px; }
+.view-switch .segmented { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.view-switch .segmented button { padding: 3px 11px; border: 0; border-radius: 7px; background: transparent; color: var(--muted); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.view-switch .segmented button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.view-switch [aria-busy="true"] { cursor: progress; }
+.view-switch [role="status"]:empty { display: none; }
+.view-switch [role="status"] { color: var(--muted); font-size: 12.5px; }
+.viewer__three { position: relative; display: flex; flex-direction: column; min-height: 0; border-block: 1px solid var(--line); outline: none; }
+.viewer__three:focus-visible::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 2px var(--accent); pointer-events: none; }
+.viewer__three-figure { flex: 1; min-height: 0; }
+.viewer__three > p { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin: 0; padding: 8px 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12.5px; }
+.viewer__three > p button { padding: 3px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.viewer__three > p button:hover { color: var(--ink); border-color: var(--accent); }
+@media (max-width: 520px) { .viewer__three .mm-three { aspect-ratio: 6 / 5; } }
 
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 14px; padding: 0; list-style: none; }
 .cards li { display: grid; align-content: start; gap: 6px; padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }

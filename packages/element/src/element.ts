@@ -3,6 +3,7 @@ import { parseMechanism } from '@molecular-motion/core/yaml';
 import { buildSvgScene, mechanismReservation, renderSvg, type LayoutReservation } from '@molecular-motion/svg';
 import { actorAt, canvasFor, createFigure, firstAppearances, ICON_PATHS, prefersReducedMotion, STEP_DURATION, stepIndexOf, stepTime, textScaleFor, upcomingActors, type Figure } from '@molecular-motion/svg/dom';
 import { elementCss, tokenCss, type Theme } from './styles';
+import { hasThreeRenderer, loadThreeRenderer, onThreeRendererChange, type ThreeRendererModule, type ThreeStageLike, type ViewMode } from './three';
 
 /** A mechanism with what is worked out once for all its steps. */
 interface Loaded { mechanism: CompiledMechanism; appearances: Map<string, number>; reservation: LayoutReservation }
@@ -14,8 +15,11 @@ const icon = (name: keyof typeof ICON_PATHS) => {
 
 const SHELL = `<style>${elementCss}</style><style></style>
 <section class="mm-player">
-<header class="mm-player__header" aria-atomic="true"><p class="mm-player__eyebrow"></p><p class="mm-player__title"></p><p class="mm-player__summary"></p></header>
-<div class="mm-stage" tabindex="0" role="group" aria-roledescription="mechanism viewer" aria-keyshortcuts="ArrowLeft ArrowRight Home End Space"></div>
+<header class="mm-player__header" aria-atomic="true">
+<div class="mm-player__bar"><p class="mm-player__eyebrow"></p><div class="mm-view-switch" hidden><div class="mm-segmented" role="group" aria-label="Figure view"><button type="button" data-view="2d" aria-pressed="true">2D</button><button type="button" data-view="3d" aria-pressed="false">3D</button></div><span class="mm-view-switch__status" role="status"></span></div></div>
+<p class="mm-player__title"></p><p class="mm-player__summary"></p>
+</header>
+<div class="mm-stage" tabindex="0" role="group" aria-roledescription="mechanism viewer" aria-keyshortcuts="ArrowLeft ArrowRight Home End Space"><div class="mm-stage__svg"></div><div class="mm-stage__three" hidden></div></div>
 <p class="mm-note" role="status"></p>
 <div class="mm-controls" role="group" aria-label="Playback">
 <button type="button" class="mm-controls__play"></button>
@@ -34,10 +38,10 @@ const Base = (typeof HTMLElement === 'undefined' ? class {} : HTMLElement) as ty
 
 /**
  * `<molecular-motion>`: an animated, keyboard-accessible figure of a mechanism written in YAML or JSON,
- * given inline or by URL. Attributes: `src`, `step`, `theme`, `controls`, `autoplay`, `loop`, `step-duration`.
+ * given inline or by URL. Attributes: `src`, `step`, `theme`, `controls`, `autoplay`, `loop`, `step-duration`, `view`.
  */
 export class MolecularMotionElement extends Base {
-  static readonly observedAttributes = ['src', 'step', 'theme', 'controls', 'autoplay', 'loop', 'step-duration'];
+  static readonly observedAttributes = ['src', 'step', 'theme', 'controls', 'autoplay', 'loop', 'step-duration', 'view'];
 
   readonly #idPrefix = `mme${++figures}`;
   readonly #root: ShadowRoot;
@@ -49,6 +53,14 @@ export class MolecularMotionElement extends Base {
   #playing = false;
   #selected: string | null = null;
   #room = Infinity;
+  #theme: Theme = 'light';
+  #wantedView: ViewMode = '2d';
+  #initializedView = false;
+  #threeModule?: ThreeRendererModule;
+  #threeStage?: ThreeStageLike;
+  #threeLoading = false;
+  #threeError = '';
+  #threeToken = 0;
   #timer?: ReturnType<typeof setTimeout>;
   #request?: AbortController;
   /** Aborted on the way out of the page: it takes the listeners and observers with it. */
@@ -59,11 +71,13 @@ export class MolecularMotionElement extends Base {
     this.#root = this.attachShadow({ mode: 'open' });
     this.#root.innerHTML = SHELL;
     const stage = this.#part('.mm-stage');
-    this.#figure = createFigure(stage, this.#idPrefix);
+    const svgStage = this.#part('.mm-stage__svg');
+    this.#figure = createFigure(svgStage, this.#idPrefix);
     this.#part('.mm-player').hidden = true;
-    stage.addEventListener('click', event => this.#select(actorAt(event.target)));
+    svgStage.addEventListener('click', event => this.#select(actorAt(event.target)));
     stage.addEventListener('keydown', event => this.#onKey(event));
     this.#part('.mm-controls').addEventListener('click', event => this.#onControl(event));
+    this.#part('.mm-view-switch').addEventListener('click', event => this.#onViewClick(event));
   }
 
   connectedCallback(): void {
@@ -72,6 +86,7 @@ export class MolecularMotionElement extends Base {
     const until = (observer: { disconnect(): void }) => signal.addEventListener('abort', () => observer.disconnect());
 
     const theme = new MutationObserver(() => this.#applyTheme());
+    // eslint-disable-next-line @typescript-eslint/no-this-alias -- the walk up the tree starts at the element
     for (let node: HTMLElement | null = this; node; node = node.parentElement) theme.observe(node, { attributes: true, attributeFilter: ['class', 'data-theme'] });
     until(theme);
     window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener('change', () => this.#applyTheme(), { signal });
@@ -83,12 +98,20 @@ export class MolecularMotionElement extends Base {
     const content = new MutationObserver(() => this.#load());
     content.observe(this, { childList: true, characterData: true, subtree: true });
     until(content);
+    const stopRegistry = onThreeRendererChange(() => this.#onRendererChange());
+    signal.addEventListener('abort', stopRegistry);
+
+    if (!this.#initializedView) {
+      this.#wantedView = this.#requestedView();
+      this.#initializedView = true;
+    }
 
     this.#applyTheme();
     // While the page is being parsed the element may be here before its text is.
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => this.#load(), { signal });
     // Back in the page, or moved in it: go on from where it was.
-    this.#draw();
+    if (this.#wantedView === '3d') this.#activateThree(false);
+    this.#draw(false);
     this.#schedule();
     this.#load();
   }
@@ -96,6 +119,9 @@ export class MolecularMotionElement extends Base {
   disconnectedCallback(): void {
     this.#connection?.abort();
     this.#connection = undefined;
+    this.#threeToken++;
+    this.#threeLoading = false;
+    this.#disposeThree();
     // An unfinished download starts again if the element comes back.
     if (this.#request) this.#source = undefined;
     this.#request?.abort();
@@ -108,6 +134,7 @@ export class MolecularMotionElement extends Base {
     if (!this.#connection) return;
     // Also when it is given the value it had: the reader may have moved on since.
     if (name === 'step') this.#goTo(this.#initialStep());
+    else if (name === 'view') this.#setView(this.#requestedView(), false);
     else if (before === after) return;
     else if (name === 'src') this.#load();
     else if (name === 'theme') this.#applyTheme();
@@ -120,6 +147,8 @@ export class MolecularMotionElement extends Base {
 
   /** A boolean attribute, off also as `="false"`: some frameworks write it that way. */
   #has(name: string) { return this.hasAttribute(name) && this.getAttribute(name) !== 'false'; }
+
+  #requestedView(): ViewMode { return this.getAttribute('view') === '3d' ? '3d' : '2d'; }
 
   // ---- The document ----
 
@@ -161,6 +190,7 @@ export class MolecularMotionElement extends Base {
       this.#loaded = { mechanism, appearances: firstAppearances(mechanism), reservation: mechanismReservation(mechanism) };
       this.#step = this.#initialStep();
       this.#selected = null;
+      this.#threeStage?.selectActor?.(null);
       this.#playing = this.#startsPlaying();
       const { name } = mechanism.definition.mechanism;
       this.#part('.mm-player').setAttribute('aria-label', name);
@@ -176,7 +206,7 @@ export class MolecularMotionElement extends Base {
       }));
       this.#update();
       this.#measure();
-      this.#draw();
+      this.#draw(false);
     } catch (error) {
       this.#fail('The mechanism is not valid', error instanceof MechanismValidationError ? error.issues : [error instanceof Error ? error.message : String(error)]);
     }
@@ -185,6 +215,7 @@ export class MolecularMotionElement extends Base {
   #fail(title: string, issues: readonly string[]): void {
     this.#loaded = undefined;
     this.#playing = false;
+    this.#disposeThree();
     const heading = document.createElement('strong');
     heading.textContent = title;
     const list = document.createElement('ul');
@@ -193,6 +224,116 @@ export class MolecularMotionElement extends Base {
     this.#part('.mm-player').removeAttribute('aria-label');
     // Filled once it is on show, so assistive technology announces it.
     this.#part('.mm-error').replaceChildren(heading, list);
+  }
+
+  // ---- View (2D / 3D) ----
+
+  #onViewClick(event: Event): void {
+    const button = event.target instanceof Element ? event.target.closest<HTMLButtonElement>('button[data-view]') : null;
+    if (!button) return;
+    this.#setView(button.dataset.view === '3d' ? '3d' : '2d', true);
+  }
+
+  #setView(next: ViewMode, explicit: boolean): void {
+    if (next === '2d') {
+      this.#wantedView = '2d';
+      this.#threeToken++;
+      this.#threeLoading = false;
+      this.#threeError = '';
+      this.#disposeThree();
+      this.#update();
+      this.#draw(false);
+      return;
+    }
+    this.#wantedView = '3d';
+    this.#threeError = '';
+    if (this.#threeStage) {
+      this.#update();
+      return;
+    }
+    this.#activateThree(explicit);
+  }
+
+  #onRendererChange(): void {
+    this.#threeModule = undefined;
+    if (this.#threeStage) {
+      this.#disposeThree();
+      if (hasThreeRenderer()) this.#activateThree(false);
+      else {
+        this.#wantedView = '2d';
+        this.#update();
+        this.#draw(false);
+      }
+      return;
+    }
+    if (hasThreeRenderer() && this.#requestedView() === '3d' && this.#wantedView !== '3d') {
+      this.#setView('3d', false);
+      return;
+    }
+    this.#update();
+  }
+
+  #activateThree(explicit: boolean): void {
+    const token = ++this.#threeToken;
+    this.#threeLoading = true;
+    this.#update();
+    void loadThreeRenderer().then(
+      module => {
+        if (token !== this.#threeToken || !this.#connection || this.#wantedView !== '3d') return;
+        this.#threeLoading = false;
+        if (!module.isWebGLAvailable()) {
+          this.#fallbackToSvg(explicit ? '3D is unavailable (WebGL 2 is not supported).' : '');
+          return;
+        }
+        this.#threeModule = module;
+        if (this.#loaded) this.#mountThree(explicit);
+        else this.#update();
+      },
+      () => {
+        if (token !== this.#threeToken || !this.#connection || this.#wantedView !== '3d') return;
+        this.#threeLoading = false;
+        this.#fallbackToSvg(explicit ? '3D renderer is unavailable.' : '');
+      },
+    );
+  }
+
+  #mountThree(explicit: boolean): void {
+    if (!this.#threeModule || !this.#loaded || !this.#connection || this.#threeStage) return;
+    const threeHost = this.#part('.mm-stage__three');
+    const svgStage = this.#part('.mm-stage__svg');
+    this.#figure.stop();
+    svgStage.hidden = true;
+    threeHost.hidden = false;
+    try {
+      this.#threeStage = new this.#threeModule.ThreeStage(threeHost, {
+        theme: this.#theme,
+        onSelectActor: actorId => this.#setSelected(actorId),
+      });
+    } catch {
+      this.#fallbackToSvg(explicit ? '3D could not be started in this browser.' : '');
+      return;
+    }
+    this.#drawThree(false);
+    if (this.#selected !== null) this.#threeStage.selectActor?.(this.#selected);
+    this.#update();
+  }
+
+  #fallbackToSvg(message: string): void {
+    this.#disposeThree();
+    this.#wantedView = '2d';
+    this.#threeLoading = false;
+    this.#threeError = message;
+    this.#update();
+    this.#draw(false);
+  }
+
+  #disposeThree(): void {
+    this.#threeStage?.dispose();
+    this.#threeStage = undefined;
+    const threeHost = this.#part('.mm-stage__three');
+    threeHost.replaceChildren();
+    threeHost.hidden = true;
+    this.#part('.mm-stage__svg').hidden = false;
   }
 
   // ---- Playback ----
@@ -245,10 +386,15 @@ export class MolecularMotionElement extends Base {
 
   #select(actor: string | null): void {
     const selected = actor === this.#selected ? null : actor;
-    if (selected === this.#selected || !this.#loaded) return;
-    this.#selected = selected;
+    this.#setSelected(selected, true);
+  }
+
+  #setSelected(actor: string | null, syncThree = false): void {
+    if (actor === this.#selected || !this.#loaded) return;
+    this.#selected = actor;
+    if (syncThree) this.#threeStage?.selectActor?.(actor);
     this.#update();
-    this.#draw();
+    if (!this.#threeStage) this.#draw();
   }
 
   #onControl(event: Event): void {
@@ -281,10 +427,12 @@ export class MolecularMotionElement extends Base {
     const theme: Theme = asked === 'dark' || asked === 'light' ? asked
       : near ? (near.getAttribute('data-theme') === 'light' ? 'light' : 'dark')
       : window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    this.#theme = theme;
     const tokens = this.#root.querySelectorAll('style')[1]!;
     const css = tokenCss(theme);
     if (tokens.textContent !== css) tokens.textContent = css;
     this.#part('.mm-player').classList.toggle('mm-theme-dark', theme === 'dark');
+    this.#threeStage?.setTheme(theme);
   }
 
   /** The room the figure has decides its canvas and how large its small text is drawn. */
@@ -296,15 +444,27 @@ export class MolecularMotionElement extends Base {
     const resized = canvasFor(room) !== canvasFor(this.#room);
     this.#room = room;
     stage.style.setProperty('--mm-text-scale', String(textScaleFor(room)));
-    if (resized && stage.firstElementChild) this.#draw();
+    if (resized && !this.#threeStage && this.#part('.mm-stage__svg').firstElementChild) this.#draw();
   }
 
-  #draw(): void {
+  #draw(animate = true): void {
     if (!this.#loaded) return;
+    if (this.#wantedView === '3d' && this.#threeModule) {
+      if (!this.#threeStage) this.#mountThree(false);
+      else this.#drawThree(animate);
+      return;
+    }
     const { mechanism, appearances, reservation } = this.#loaded;
     const { width, height } = canvasFor(this.#room);
     const scene = buildSvgScene(mechanism.at(this.#step), { width, height, ghosts: upcomingActors(appearances, this.#step), reservation });
     this.#figure.draw(scene, renderSvg(scene, { idPrefix: this.#idPrefix, selectedActor: this.#selected, groupIdenticalCopies: true }));
+  }
+
+  #drawThree(animate: boolean): void {
+    if (!this.#loaded || !this.#threeStage) return;
+    const { mechanism, appearances, reservation } = this.#loaded;
+    const scene = buildSvgScene(mechanism.at(this.#step), { ghosts: upcomingActors(appearances, this.#step), reservation });
+    this.#threeStage.show(scene, { animate });
   }
 
   /** Everything around the figure, from the current state. */
@@ -327,6 +487,15 @@ export class MolecularMotionElement extends Base {
     this.#text('.mm-player__title', step.title);
     this.#text('.mm-player__summary', summary);
     this.#part('.mm-player__summary').hidden = !summary;
+
+    const showSwitch = hasThreeRenderer() || this.#threeModule !== undefined || this.getAttribute('view') === '3d';
+    this.#part('.mm-view-switch').hidden = !showSwitch;
+    const wanted3d = this.#wantedView === '3d';
+    this.#part('[data-view="2d"]').setAttribute('aria-pressed', String(!wanted3d));
+    const btn3d = this.#part('[data-view="3d"]');
+    btn3d.setAttribute('aria-pressed', String(wanted3d));
+    btn3d.setAttribute('aria-busy', String(this.#threeLoading));
+    this.#text('.mm-view-switch__status', this.#threeLoading ? 'Loading 3D…' : this.#threeError);
 
     const actor = this.#selected ? instanceDefinition(definition, this.#selected) : undefined;
     const label = document.createElement('strong');

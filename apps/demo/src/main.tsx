@@ -1,17 +1,20 @@
 import { StrictMode, useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { createRoot } from 'react-dom/client';
-import { compileMechanism, MechanismValidationError, type MechanismSnapshot } from '@molecular-motion/core';
-import { parseMechanism } from '@molecular-motion/core/yaml';
+import type { MechanismSnapshot } from '@molecular-motion/core';
 import { buildSvgScene, exportPng, exportSvg, mechanismReservation, type LayoutReservation, type ProteinActorVisuals } from '@molecular-motion/svg';
 import {
-  MechanismStage, MolecularMechanism, PlaybackControls, StepDetails, StepThumbnails, StepTimeline, VisualVocabulary, useMechanismPlayer, useMolecularMotionStyles,
+  MechanismStage, PlaybackControls, StepDetails, StepThumbnails, StepTimeline, VisualVocabulary, useMechanismPlayer, useMolecularMotionStyles,
 } from '@molecular-motion/react';
+import { AiPromptButton } from './AiPromptButton';
 import { EXAMPLES, PROTEIN_VISUALS, type Example } from './examples';
 import { Logo } from './Logo';
 import { MovieButton } from './movie/MovieButton';
 import { ShareButton } from './ShareButton';
 import { openShare, type SharedMechanism } from './share';
-import { ThreeFigure, useStageView, ViewSwitch } from './ThreeFigure';
+import { TemplateMenu } from './TemplateMenu';
+import { InteractiveMechanism, ThreeFigure, useStageView, ViewSwitch } from './ThreeFigure';
+import { DiagnosticsPanel, YamlEditor } from './YamlEditor';
+import { analyzeYaml, type YamlDiagnostic } from './yaml-assist';
 import './styles.css';
 
 const REPOSITORY = 'https://github.com/alvaroestebanperez/molecular-motion';
@@ -232,6 +235,9 @@ function MechanismPage({ example }: { example: Example }) {
         snapshot={snapshot}
         proteinVisuals={example.proteinVisuals}
         reservation={reservation}
+        selectedActor={selectedActor}
+        onSelectActor={setSelectedActor}
+        note="Drag sideways to turn the figure. Downloads use the 2D view."
         onNavigate={navigate}
         onError={view.fail}
       /> : <MechanismStage
@@ -290,49 +296,65 @@ function PlaygroundEditor({ initial, shared, save }: { initial: SharedMechanism;
   const [source, setSource] = useState(initial.source);
   const [stepIndex, setStepIndex] = useState(initial.stepIndex);
   const [revision, setRevision] = useState(0);
-  const result = useMemo(() => {
-    try {
-      const definition = parseMechanism(source);
-      compileMechanism(definition); // surfaces state-dependent errors (e.g. ligate before cleave) instead of crashing the player
-      return { definition, error: null };
-    } catch (error) {
-      const message = error instanceof MechanismValidationError ? error.issues.join('\n') : String(error);
-      return { definition: null, error: message };
-    }
-  }, [source]);
+  const [cursorOffset, setCursorOffset] = useState(0);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const analysis = useMemo(() => analyzeYaml(source), [source]);
   useEffect(() => { save({ source, stepIndex }); }, [source, stepIndex, save]);
+
+  const jumpToDiagnostic = useCallback((diagnostic: YamlDiagnostic) => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    textarea.focus();
+    textarea.setSelectionRange(diagnostic.startOffset, diagnostic.endOffset);
+    const style = typeof getComputedStyle === 'function' ? getComputedStyle(textarea) : null;
+    const lineHeight = parseFloat(style?.lineHeight ?? '') || 21;
+    textarea.scrollTop = Math.max(0, (diagnostic.line - 4) * lineHeight);
+    setCursorOffset(diagnostic.startOffset);
+  }, []);
 
   return <main className={shared ? 'playground playground--shared' : 'playground'}>
     <div className="playground__heading">
       <div>
-        <h1>{shared ? result.definition?.mechanism.name ?? 'Shared mechanism' : 'Playground'}</h1>
+        <h1>{shared ? analysis.definition?.mechanism.name ?? 'Shared mechanism' : 'Playground'}</h1>
         <p>{shared ? 'You’re editing a copy. Share again to send your changes.' : 'Edit a mechanism in YAML and watch the visualization update.'}</p>
       </div>
       <div className="playground__actions">
-        <MovieButton definition={result.definition} download={download} />
-        <ShareButton definition={result.definition} source={source} stepIndex={stepIndex} examples={EXAMPLES} />
+        {!shared && <TemplateMenu onSelect={template => {
+          setRevision(previous => previous + 1);
+          setSource(template.source);
+          setStepIndex(0);
+          setCursorOffset(0);
+        }} />}
+        <AiPromptButton />
+        <MovieButton definition={analysis.definition} download={download} />
+        <ShareButton definition={analysis.definition} source={source} stepIndex={stepIndex} examples={EXAMPLES} />
       </div>
       {!shared && <div className="segmented" role="group" aria-label="Start from example">
         {EXAMPLES.map(example => <button key={example.id} type="button" aria-pressed={source === example.source} onClick={() => {
           setRevision(previous => previous + 1);
           setSource(example.source);
           setStepIndex(0);
+          setCursorOffset(0);
         }}>
           {example.definition.mechanism.name}
         </button>)}
       </div>}
     </div>
     <div className="playground__grid">
-      <label className="panel editor">
-        <span className="editor__bar"><b>mechanism.yaml</b><i className={result.error ? 'invalid' : ''}>{result.error ? 'Invalid' : 'Valid'}</i></span>
-        <textarea value={source} onChange={event => setSource(event.target.value)} spellCheck="false" aria-invalid={Boolean(result.error)} />
-      </label>
+      <YamlEditor
+        source={source}
+        onChange={setSource}
+        hasError={Boolean(analysis.errorText)}
+        cursorOffset={cursorOffset}
+        onCursorChange={setCursorOffset}
+        textareaRef={textareaRef}
+      />
       <div className="playground__preview">
-        {result.definition
+        {analysis.definition
           // The same presentation choices as the mechanism pages, by the id of what is being edited.
-          ? <MolecularMechanism key={revision} definition={result.definition} initialStep={stepIndex}
-              onStepChange={snapshot => setStepIndex(snapshot.stepIndex)} proteinVisuals={PROTEIN_VISUALS[result.definition.mechanism.id]} />
-          : <pre className="panel error" role="alert">{result.error}</pre>}
+          ? <InteractiveMechanism key={revision} definition={analysis.definition} initialStep={stepIndex}
+              onStepChange={snapshot => setStepIndex(snapshot.stepIndex)} proteinVisuals={PROTEIN_VISUALS[analysis.definition.mechanism.id]} />
+          : <DiagnosticsPanel diagnostics={analysis.diagnostics} onSelect={jumpToDiagnostic} />}
       </div>
     </div>
   </main>;

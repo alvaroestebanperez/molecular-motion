@@ -2,7 +2,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
-  PROTEIN_ARCHITECTURES, PROTEIN_PROFILE_CATALOG, resolveProteinVisualProfile,
+  PROTEIN_PROFILE_CATALOG, resolveProteinVisualProfile,
   renderProteinPrimitive, renderProteinAssembly, renderVocabularyGlyph, primitiveCss, COMPOSED_COMPLEX_TEST,
 } from '../packages/svg/dist/index.js';
 const dest = new URL('../artifacts/protein-profile-review/', import.meta.url);

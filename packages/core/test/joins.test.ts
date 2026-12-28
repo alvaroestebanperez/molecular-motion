@@ -85,13 +85,13 @@ describe('schema v7 (RFC 0008 §11)', () => {
     expect(migrateV6(v6)).toEqual({ ...v6, schemaVersion: 7 });
     const v7 = { schemaVersion: 7 };
     expect(migrateV6(v7)).toBe(v7);
-    expect(parseMechanism({ ...document([[show]]), schemaVersion: 6 }).schemaVersion).toBe(7);
-    expect(() => parseMechanism({ ...document([[show]]), schemaVersion: 8 })).toThrow(/schemaVersion must be 1, 2, 3, 4, 5, 6 or 7/);
+    expect(parseMechanism({ ...document([[show]]), schemaVersion: 6 }).schemaVersion).toBe(8);
+    expect(() => parseMechanism({ ...document([[show]]), schemaVersion: 9 })).toThrow(/schemaVersion must be 1, 2, 3, 4, 5, 6, 7 or 8/);
   });
 
   it('declares reconnect-strands in the generated schema, and no state: a document cannot begin with a join (D8)', () => {
     const schema = toJsonSchema() as { properties: Record<string, unknown>; $defs: { action: { oneOf: Array<{ properties: Record<string, unknown> & { type: { const: string } }; required: string[] }> } } };
-    expect(schema.properties.schemaVersion).toEqual({ const: 7 });
+    expect(schema.properties.schemaVersion).toEqual({ const: 8 });
     const action = schema.$defs.action.oneOf.find(item => item.properties.type.const === 'reconnect-strands')!;
     expect(action.required).toEqual(['type', 'target', 'with']);
     expect(Object.keys(action.properties)).toEqual(['type', 'duration', 'by', 'target', 'with', 'strand']);
@@ -664,7 +664,7 @@ describe('v6 documents (RFC 0008 X9)', () => {
 
   it.each(['parp1-ssb-repair', 'homologous-recombination', 'egfr-dimerization', 'gene-expression'])('frozen v6 %s migrates to v7 and no snapshot or timeline change mentions joins', name => {
     const compiled = compileMechanism(parseMechanism(readFileSync(new URL(`./fixtures/v6/${name}.yaml`, import.meta.url), 'utf8')));
-    expect(compiled.definition.schemaVersion).toBe(7);
+    expect(compiled.definition.schemaVersion).toBe(8);
     for (let index = 0; index < compiled.length; index += 1) expect(compiled.at(index)).not.toHaveProperty('joins');
     expect(JSON.stringify(allStates(compiled))).not.toContain('joins');
     // And it is the same document as its v7 copy, step for step.

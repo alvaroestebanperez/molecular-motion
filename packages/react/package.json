@@ -1,6 +1,6 @@
 {
   "name": "@molecular-motion/react",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "React player of Molecular Motion: interactive, animated SVG visualizations of molecular biology mechanisms such as DNA repair, transcription and signalling.",
   "keywords": [
     "biology",
@@ -43,11 +43,12 @@
   ],
   "scripts": {
     "build": "tsup src/index.tsx --format esm --dts --clean --external react",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "typecheck:fast": "bun check"
   },
   "dependencies": {
-    "@molecular-motion/core": "^0.4.0",
-    "@molecular-motion/svg": "^0.4.0"
+    "@molecular-motion/core": "^0.5.0",
+    "@molecular-motion/svg": "^0.5.0"
   },
   "peerDependencies": {
     "react": ">=18"

@@ -7,7 +7,7 @@ The design decisions behind the language are in the [RFCs](rfcs/); this page say
 ## A complete document
 
 ```yaml
-schemaVersion: 7
+schemaVersion: 8
 mechanism:
   id: nick-repair
   name: Repair of a nick
@@ -39,20 +39,20 @@ A document is validated when it is parsed, and compiled once: every step is fold
 
 ## Editor support
 
-The JSON Schema of the language is published at `https://molecular-motion.alvaroesteban.dev/schema/v7.json`, and is also in the core package as `schema.json`. An editor with a YAML language server completes and checks a document that names it in its first line:
+The JSON Schema of the language is published at `https://molecular-motion.alvaroesteban.dev/schema/v8.json`, and is also in the core package as `schema.json`. An editor with a YAML language server completes and checks a document that names it in its first line:
 
 ```yaml
-# yaml-language-server: $schema=https://molecular-motion.alvaroesteban.dev/schema/v7.json
-schemaVersion: 7
+# yaml-language-server: $schema=https://molecular-motion.alvaroesteban.dev/schema/v8.json
+schemaVersion: 8
 ```
 
-The schema of each earlier version is at the same address with its number, `v1.json` to `v6.json`.
+The schema of each earlier version is at the same address with its number, `v1.json` to `v7.json`.
 
 ## Top level
 
 | Field | Required | What it is |
 |---|---|---|
-| `schemaVersion` | yes | `7`. Documents written for versions 1 to 6 are accepted and migrated automatically. |
+| `schemaVersion` | yes | `8`. Documents written for versions 1 to 7 are accepted and migrated automatically. |
 | `mechanism` | yes | `id`, `name`, and optionally `description` and `references` (ids from the list below). |
 | `actors` | yes | The molecules that take part. At least one. |
 | `steps` | yes | What happens, in order. At least one. |
@@ -220,6 +220,20 @@ After it, nucleotide 21 of the `top` strand of `chromosome` is bonded to nucleot
 
 A point site at a join names the bond of the nucleotide before its coordinate on its own molecule, so `cleave` and `ligate` there act on that bond. A document cannot begin with a join.
 
+### Asymmetric joins and flaps
+
+For a single directed covalent bond without a reciprocal partner—such as extending a 3′-flap from a nick in prime editing, asymmetric junction resolution, or ligating a terminal end to an internal 5′ end—use `join-strands`:
+
+```yaml
+- { type: join-strands, from: dna.nick, to: flap.start }
+- { type: join-strands, from: flap.end, to: dna.flap-end }
+- { type: join-strands, from: dna.nick, to: flap.start, remove: true }
+```
+
+- **Directed 5′→3′:** `from` donates its 5′-side nucleotide's 3′ end (`top: at − 1`, `bottom: at`) and `to` donates its 3′-side nucleotide's 5′ end (`top: at`, `bottom: at − 1`), on two different molecules in the same strand polarity.
+- **No alignment or reciprocal partner required:** terminal sites (`at: 0` or `at: length`) are valid whenever their participating nucleotide exists.
+- **Exposed flaps:** any unbonded nucleotide left on the other side of `from` or `to` becomes a free 5′ or 3′ end. `resect` can remove an exposed 5′-flap at `from` without breaking the intact join. Pass `remove: true` to delete a directed join.
+
 ## Steps
 
 ```yaml
@@ -230,6 +244,14 @@ steps:
     description: A longer explanation, shown with the step.
     keyEvents: [PARP1 binds DNA, PARP1 is activated]
     references: [ray-2017]
+    focus:
+      target: dna.nick
+      actors: [parp1]
+    annotations:
+      - id: parp-note
+        target: parp1
+        text: Zinc fingers recognise the exposed DNA break
+        emphasis: note
     actions:
       - { type: recruit, actor: parp1, target: dna.nick }
 ```
@@ -241,7 +263,26 @@ steps:
 | `description` | The explanation of the step. |
 | `keyEvents` | Ordered, human-readable events. |
 | `references` | Ids from the top-level `references`. |
+| `focus` | Optional semantic camera focus (`{ actors?, target?, span? }`). Names biological entities rather than pixels or camera coordinates. |
+| `annotations` | Optional list of scene-anchored notes or alerts (`{ id?, target, text, emphasis? }`). |
 | `actions` | Required. What happens. |
+
+### Camera focus and annotations
+
+`focus` frames the biological entities that matter in a step; each renderer translates it into its own visual space (2D `viewBox` and smooth zoom in SVG, 3D camera framing in Three.js):
+
+- `actors`: non-empty list of unique declared instances (or nucleic acids) to keep in frame.
+- `target`: a declared instance, nucleic acid, or site (`actor` or `actor.site`).
+- `span`: optional interbase interval `[from, to]` when `target` names a `dna` or `rna` actor.
+
+At least one of `actors` or `target` is required.
+
+`annotations` pins callouts directly to declared biological targets:
+
+- `target`: required instance or site (`actor`, `actor#n`, or `actor.site`).
+- `text`: required human-readable label.
+- `emphasis`: `'note'` (default) or `'alert'`.
+- `id`: optional identifier (unique within the step) so renderers can animate the same callout smoothly across steps.
 
 ### Order within a step
 

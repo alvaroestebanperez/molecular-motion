@@ -44,6 +44,34 @@ export function fade(group: THREE.Group, alpha: number, ghost: boolean) {
   });
 }
 
+/** Apply or clear a subtle visual highlight on a selected actor's 3D group. */
+export function highlightActor(kit: Kit, group: THREE.Group, actor: SceneActor, selected: boolean) {
+  const active = selected && !actor.ghost;
+  const previous = group.children.filter(child => child.userData.selection === true);
+  for (const child of previous) {
+    group.remove(child);
+    if (child instanceof THREE.Sprite) child.material.dispose();
+  }
+  group.traverse(child => {
+    if (!(child instanceof THREE.Mesh) || child.userData.ink === true) return;
+    const material = child.material;
+    if (!(material instanceof THREE.MeshStandardMaterial)) return;
+    if (active) {
+      material.emissive.set(actor.color);
+      material.emissiveIntensity = kit.dark ? .26 : .18;
+    } else {
+      material.emissive.set(0x000000);
+      material.emissiveIntensity = 0;
+    }
+  });
+  if (active) {
+    const halo = kit.glow(kit.dark ? '#6ea0ff' : '#2563eb', Math.max(actor.radius * 3.6, 56), kit.dark ? .48 : .38);
+    halo.position.z = -actor.radius * .9;
+    halo.userData.selection = true;
+    group.add(halo);
+  }
+}
+
 function drawBody(kit: Kit, shape: Body, fill: string, group: THREE.Group) {
   const mesh = new THREE.Mesh(shape.mesh, solid({ vertexColors: true, roughness: .55 })); mesh.castShadow = mesh.receiveShadow = true;
   group.add(mesh, asInk(new THREE.Mesh(shape.mesh, inkMaterial(kit.inkOf(fill), 1.15))));

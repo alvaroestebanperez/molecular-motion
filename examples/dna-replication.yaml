@@ -1,0 +1,231 @@
+# @author Álvaro Esteban Pérez
+# @category DNA replication
+# @poster elongation
+schemaVersion: 7
+
+mechanism:
+  id: dna-replication
+  name: Eukaryotic DNA replication fork
+  description: >
+    Duplication of duplex DNA at a eukaryotic replication fork. The CMG (Cdc45–MCM2-7–GINS)
+    helicase unwinds the parental helix, exposing single-stranded templates. RPA coats the exposed
+    lagging-strand template to prevent secondary structure and degradation, while Pol α–primase
+    initiates a primer paired with the leading-strand template. Processive Pol ε then takes over
+    to extend the nascent leading strand 5′→3′ behind the advancing helicase, and Pol δ engages the
+    lagging-strand template. Schematic: one half of a bidirectional fork is shown; the RNA and DNA
+    segments of the primer are combined into one initial tract, Okazaki fragment maturation
+    (PCNA/RFC, FEN1, LIG1) is omitted, and CMG is drawn at the duplex junction rather than
+    encircling only the leading-strand template.
+  references: [burgers-2017, bell-2016, reactome-dna-synthesis]
+
+compartments: [nucleus]
+
+actors:
+  - id: template
+    type: dna
+    label: Parental DNA
+    description: Parental duplex unwound by CMG; the bottom strand serves as the leading-strand template and the top strand as the lagging-strand template.
+    compartment: nucleus
+    nucleic: { length: 72 }
+    sites:
+      - { id: origin, span: [10, 40], label: Initial unwound bubble }
+      - { id: fork-ahead, span: [40, 58], label: Advancing fork region }
+      - { id: lagging-ssdna, span: [22, 40], strand: top, label: Exposed lagging template }
+  - id: leading
+    type: dna
+    label: Nascent leading strand
+    description: Newly synthesized leading strand, starting as a short primer and extended 5′→3′ along the bottom template strand.
+    compartment: nucleus
+    nucleic: { length: 44, form: single }
+    sites:
+      - { id: primer, span: [0, 6], label: Primer }
+      - { id: three-prime, at: 6, label: 3′ end }
+    initial:
+      visible: false
+      nucleic:
+        missing: [{ strand: top, from: 6, to: 44 }]
+        nascent: [{ strand: top, from: 0, to: 6 }]
+  - id: cmg
+    type: complex
+    label: CMG helicase
+    description: Cdc45–MCM2-7–GINS replicative helicase that unwinds parental DNA ahead of the polymerases.
+    color: "#5aa9a0"
+    compartment: nucleus
+    footprint: { length: 8, form: any }
+    initial: { activity: inactive }
+  - id: rpa
+    type: protein
+    label: RPA
+    description: Heterotrimeric single-stranded DNA-binding protein that protects exposed template strands.
+    color: "#e0a03c"
+    compartment: nucleus
+    copies: 4
+    footprint: { length: 6, form: single }
+  - id: pola
+    type: complex
+    label: Pol α–primase
+    description: Synthesizes the short RNA–DNA primer that provides a free 3′-OH for processive replication.
+    color: "#d5839a"
+    compartment: nucleus
+    footprint: { length: 6, form: any }
+  - id: pole
+    type: protein
+    label: Pol ε
+    description: High-fidelity processive DNA polymerase responsible for continuous leading-strand synthesis.
+    color: "#8fae86"
+    compartment: nucleus
+    footprint: { length: 6, form: any }
+    initial: { activity: inactive }
+  - id: pold
+    type: protein
+    label: Pol δ
+    description: Processive DNA polymerase that extends Okazaki fragments on the lagging-strand template.
+    color: "#7c9cc4"
+    compartment: nucleus
+    footprint: { length: 6, form: single }
+    initial: { activity: inactive }
+
+alignments:
+  - id: leading-template
+    a: { acid: leading, span: [0, 44] }
+    b: { acid: template, span: [10, 54] }
+
+steps:
+  - id: intact
+    title: Intact parental DNA
+    summary: Closed parental duplex prior to origin firing
+    description: >
+      Before S-phase firing, the parental DNA duplex is fully base-paired and no active
+      replisome components are engaged on the strands.
+    keyEvents:
+      - Parental strands remain paired across the locus
+    references: [bell-2016]
+    actions: []
+
+  - id: helicase-activation
+    title: CMG helicase activation
+    summary: The CMG complex engages the origin and switches on
+    description: >
+      S-phase kinases (DDK and CDK) trigger assembly and activation of the CMG helicase
+      (Cdc45–MCM2-7–GINS), preparing it to separate the parental strands.
+    keyEvents:
+      - CMG occupies the replication origin
+      - The helicase transitions to its active unwinding state
+    references: [bell-2016, burgers-2017]
+    actions:
+      - { type: occupy, actor: cmg, target: template, span: [10, 18], strand: both }
+      - { type: activate, actor: cmg }
+
+  - id: unwinding
+    title: Origin unwinding
+    summary: CMG separates the duplex into an open replication bubble
+    description: >
+      Active CMG translocates along the DNA and separates hydrogen bonds between the parental
+      strands, opening an unwound bubble and positioning itself at the fork junction.
+    keyEvents:
+      - Both parental strands separate across the origin region
+      - CMG advances to the duplex junction at the front of the fork
+    references: [burgers-2017, reactome-dna-synthesis]
+    actions:
+      - { type: unwind, target: template.origin, by: cmg }
+      - { type: vacate, actor: cmg }
+      - { type: occupy, actor: cmg, target: template, span: [40, 48], strand: both }
+
+  - id: rpa-coating
+    title: RPA coats single-stranded DNA
+    summary: Three RPA complexes protect the exposed lagging-strand template
+    description: >
+      As the fork opens, RPA rapidly coats the exposed single-stranded lagging-strand template,
+      removing secondary structure and protecting it from nucleases and damage signalling.
+    keyEvents:
+      - Three RPA complexes bind side by side along the exposed top strand
+      - The bottom strand remains accessible for leading-strand priming
+    references: [burgers-2017]
+    actions:
+      - type: coat
+        actors: ["rpa#1", "rpa#2", "rpa#3"]
+        target: template.lagging-ssdna
+        strand: top
+
+  - id: priming
+    title: Primer synthesis by Pol α–primase
+    summary: Pol α–primase initiates a short primer paired with the leading template
+    description: >
+      Replicative polymerases cannot begin synthesis de novo. Pol α–primase lays down a short
+      primer paired with the exposed 3′→5′ leading-strand template, generating a free 3′ end.
+    keyEvents:
+      - A 6-nucleotide primer pairs with the bottom parental strand
+      - Pol α–primase sits on the newly formed primer–template junction
+    references: [burgers-2017, reactome-dna-synthesis]
+    actions:
+      - { type: show, actor: leading }
+      - { type: pair, target: leading.primer, with: template }
+      - { type: occupy, actor: pola, target: leading.primer }
+
+  - id: polymerase-switch
+    title: Polymerase switch to Pol ε
+    summary: Pol ε replaces Pol α–primase on the leading-strand primer
+    description: >
+      Once the primer is made, Pol α–primase hands off the 3′ end to the high-fidelity,
+      proofreading polymerase Pol ε, which couples directly to the CMG helicase for continuous
+      synthesis.
+    keyEvents:
+      - Pol α–primase leaves the primer
+      - Pol ε engages the 3′ end and becomes active
+    references: [burgers-2017, bell-2016]
+    actions:
+      - { type: vacate, actor: pola }
+      - { type: hide, actor: pola }
+      - { type: occupy, actor: pole, target: leading.primer }
+      - { type: activate, actor: pole, by: leading }
+
+  - id: elongation
+    title: Fork progression and leading-strand extension
+    summary: CMG unwinds further ahead while Pol ε extends the leading strand 5′→3′
+    description: >
+      CMG continues unwinding parental duplex ahead of the fork, exposing additional single-stranded
+      template coated by RPA. Behind it, Pol ε continuously extends the leading strand 5′→3′,
+      copying the bottom template strand base by base.
+    keyEvents:
+      - CMG opens the next 18 base pairs of parental DNA
+      - Pol ε extends the nascent leading strand by 38 nucleotides paired to its template
+      - An additional RPA complex coats newly exposed lagging-strand ssDNA
+    references: [burgers-2017, reactome-dna-synthesis]
+    actions:
+      - { type: unwind, target: template.fork-ahead, by: cmg }
+      - { type: vacate, actor: cmg }
+      - { type: occupy, actor: cmg, target: template, span: [58, 66], strand: both }
+      - { type: extend, target: leading.three-prime, length: 38, by: pole }
+      - { type: vacate, actor: pole }
+      - { type: occupy, actor: pole, target: leading, span: [38, 44] }
+      - { type: occupy, actor: "rpa#4", target: template, span: [40, 46], strand: top }
+
+  - id: lagging-engagement
+    title: Pol δ engagement on the lagging strand
+    summary: Pol δ displaces RPA on the lagging template to synthesize Okazaki fragments
+    description: >
+      On the opposite strand, discontinuous replication requires repeated priming and elongation by
+      Pol δ (with PCNA, not shown). Here Pol δ displaces a segment of RPA on the exposed lagging
+      template to illustrate division of labour between Pol ε and Pol δ at the eukaryotic fork.
+    keyEvents:
+      - RPA vacates a stretch of the lagging-strand template
+      - Pol δ engages the exposed lagging-strand template in its active state
+    references: [burgers-2017, bell-2016]
+    actions:
+      - { type: vacate, actor: "rpa#3" }
+      - { type: hide, actor: "rpa#3" }
+      - { type: occupy, actor: pold, target: template, span: [34, 40], strand: top }
+      - { type: activate, actor: pold, by: template }
+
+references:
+  - id: burgers-2017
+    citation: Burgers & Kunkel (2017) Annu Rev Biochem
+    pmid: "28301743"
+    doi: 10.1146/annurev-biochem-061516-044709
+  - id: bell-2016
+    citation: Bell & Labib (2016) Genetics
+    pmid: "27384026"
+    doi: 10.1534/genetics.115.186452
+  - id: reactome-dna-synthesis
+    citation: Synthesis of DNA
+    reactome: R-HSA-69239

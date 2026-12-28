@@ -131,7 +131,7 @@ export function yamlEntry(source: string, section: 'actors' | 'steps', id: strin
   const first = lines.findIndex((line, index) => index > start && line === `  - id: ${id}`);
   if (start < 0 || first < 0) throw new Error(`No ${section} entry "${id}" in the mechanism source`);
   const rest = lines.slice(first + 1);
-  const length = rest.findIndex(line => /^(  - |\S)/.test(line));
+  const length = rest.findIndex(line => /^( {2}- |\S)/.test(line));
   return [lines[first]!, ...rest.slice(0, length < 0 ? undefined : length)].join('\n').trimEnd();
 }
 
@@ -336,8 +336,8 @@ ${actions(page)}
 }
 
 function examplesIndex(): Page {
-  const title = 'Community Gallery | Molecular Motion';
-  const description = 'Explore interactive molecular biology diagrams by topic, protein or author. Play, edit and share each mechanism or contribute your own YAML.';
+  const title = 'Interactive Molecular Biology Examples | Molecular Motion';
+  const description = `Browse ${EXAMPLE_PAGES.length} interactive SVG molecular biology animations—DNA repair, CRISPR-Cas9, cGAS–STING, EGFR and transcription. Play, edit YAML, or export SVG.`;
   const categories = [...new Set(Object.values(MECHANISMS).map(item => item.category))].sort();
   const body = `<section class="gallery-heading">
 <div>
