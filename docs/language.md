@@ -244,6 +244,14 @@ steps:
     description: A longer explanation, shown with the step.
     keyEvents: [PARP1 binds DNA, PARP1 is activated]
     references: [ray-2017]
+    focus:
+      target: dna.nick
+      actors: [parp1]
+    annotations:
+      - id: parp-note
+        target: parp1
+        text: Zinc fingers recognise the exposed DNA break
+        emphasis: note
     actions:
       - { type: recruit, actor: parp1, target: dna.nick }
 ```
@@ -255,7 +263,26 @@ steps:
 | `description` | The explanation of the step. |
 | `keyEvents` | Ordered, human-readable events. |
 | `references` | Ids from the top-level `references`. |
+| `focus` | Optional semantic camera focus (`{ actors?, target?, span? }`). Names biological entities rather than pixels or camera coordinates. |
+| `annotations` | Optional list of scene-anchored notes or alerts (`{ id?, target, text, emphasis? }`). |
 | `actions` | Required. What happens. |
+
+### Camera focus and annotations
+
+`focus` frames the biological entities that matter in a step; each renderer translates it into its own visual space (2D `viewBox` and smooth zoom in SVG, 3D camera framing in Three.js):
+
+- `actors`: non-empty list of unique declared instances (or nucleic acids) to keep in frame.
+- `target`: a declared instance, nucleic acid, or site (`actor` or `actor.site`).
+- `span`: optional interbase interval `[from, to]` when `target` names a `dna` or `rna` actor.
+
+At least one of `actors` or `target` is required.
+
+`annotations` pins callouts directly to declared biological targets:
+
+- `target`: required instance or site (`actor`, `actor#n`, or `actor.site`).
+- `text`: required human-readable label.
+- `emphasis`: `'note'` (default) or `'alert'`.
+- `id`: optional identifier (unique within the step) so renderers can animate the same callout smoothly across steps.
 
 ### Order within a step
 

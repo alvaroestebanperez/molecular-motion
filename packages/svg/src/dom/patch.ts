@@ -10,7 +10,7 @@ const RESUMED = 'mm-resume';
  * Layers named in `keep` are left exactly as they are: something else is drawing them (the geometry
  * animator, ADR 0001), and a later call without `keep` settles them.
  */
-export function patchSvg(container: HTMLElement, markup: string, options: { keep?: readonly string[] } = {}): void {
+export function patchSvg(container: HTMLElement, markup: string, options: { keep?: readonly string[]; preserveViewBox?: boolean } = {}): void {
   const template = document.createElement('template');
   template.innerHTML = markup.trim();
   const next = template.content.firstElementChild;
@@ -19,12 +19,12 @@ export function patchSvg(container: HTMLElement, markup: string, options: { keep
   // Unlike an exported image, the player's figure can contain selectable actors.
   // A group keeps their buttons reachable in the accessibility tree.
   if (markup.includes('role="button"')) next.setAttribute('role', 'group');
-  if (!current || current.tagName !== next.tagName || current.getAttribute('viewBox') !== next.getAttribute('viewBox')) {
+  if (!current || current.tagName !== next.tagName) {
     container.replaceChildren(document.importNode(next, true));
     return;
   }
 
-  syncAttributes(current, next);
+  syncAttributes(current, next, options.preserveViewBox);
   // Top-level children are matched by `data-layer`, or by tag name when they have none (title, desc).
   // Matching walks the children directly instead of running selectors against the long-lived tree.
   const slot = (element: Element) => element.getAttribute('data-layer') ?? `<${element.tagName}>`;
@@ -138,9 +138,15 @@ function resumeTransitions(element: Element, before: readonly TransitionState[])
   }
 }
 
-function syncAttributes(target: Element, source: Element) {
+function syncAttributes(target: Element, source: Element, preserveViewBox = false) {
   const entering = target.classList.contains('mm-enter');
-  for (const { name } of Array.from(target.attributes)) if (!source.hasAttribute(name)) target.removeAttribute(name);
-  for (const { name, value } of Array.from(source.attributes)) if (target.getAttribute(name) !== value) target.setAttribute(name, value);
+  for (const { name } of Array.from(target.attributes)) {
+    if (preserveViewBox && name === 'viewBox') continue;
+    if (!source.hasAttribute(name)) target.removeAttribute(name);
+  }
+  for (const { name, value } of Array.from(source.attributes)) {
+    if (preserveViewBox && name === 'viewBox') continue;
+    if (target.getAttribute(name) !== value) target.setAttribute(name, value);
+  }
   if (entering) target.classList.add('mm-enter');
 }

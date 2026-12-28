@@ -4,7 +4,7 @@ import { proteinVisualParticles, type ProteinActorVisual, type ProteinActorVisua
 import { hashString } from './primitives/shared';
 import { insideParticle } from './primitives/protein-geometry';
 import {
-  actorInstances, anonymousAttachment, lesionStrands, partnerOf, partnersOf, primaryPartner, nucleicLength, siteInterval, type Activity, type ActorDefinition, type ActorSite, type ActorType, type LesionType, type MechanismSnapshot,
+  actorInstances, anonymousAttachment, lesionStrands, partnerOf, partnersOf, primaryPartner, nucleicLength, siteInterval, type Activity, type ActorDefinition, type ActorSite, type ActorType, type AnnotationEmphasis, type LesionType, type MechanismSnapshot,
   type Modification, type Point, type SiteStrand, type StrandId, type StrandPoint, nucleicForm,
 } from '@molecular-motion/core';
 import { contactOutline, firstContact, transmembraneGeometry, proteinGeometry, proteinOutlineWidth, smallMoleculeAtoms, type ContactShape, type FirstContact, type ProteinSphere, type SmallMoleculeTopology } from './primitives';
@@ -252,7 +252,56 @@ export const CALLOUT_COST = {
   ghost: 1,
 } as const;
 /** `hard` counts conflicts with what is present (lying and crossing); `ghost` those with upcoming actors only. */
-export interface SceneCalloutConflict { actor: string; kind: 'label' | 'chain'; cost: number; hard: number; ghost: number }
+export interface SceneCalloutConflict { actor: string; kind: 'label' | 'chain' | 'annotation'; cost: number; hard: number; ghost: number }
+
+/** Semantic camera focus rectangle in canvas coordinates (RFC 0010, ADR 0006). */
+export interface SceneFocusBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** Scene-anchored annotation callout placed by the layout solver (RFC 0010, ADR 0006). */
+export interface SceneAnnotation {
+  /** Stable DOM key across steps (authored `id`, or deterministic fallback). */
+  key: string;
+  /** Optional authored id. */
+  id?: string;
+  /** Declared target reference (`actor`, `actor#n`, or `actor.site`). */
+  target: string;
+  /** Human-readable annotation text. */
+  text: string;
+  /** Visual emphasis (`'note'` by default). */
+  emphasis: AnnotationEmphasis;
+  /** Anchor point on the target entity in canvas coordinates. */
+  anchor: Point;
+  /** Centre of the placed annotation card in canvas coordinates. */
+  x: number;
+  y: number;
+  /** Card dimensions in canvas coordinates. */
+  width: number;
+  height: number;
+  /** Start point of the leader curve on the card border. */
+  leaderStart: Point;
+  /** Quadratic Bézier control point of the leader curve. */
+  leaderMid: Point;
+}
+
+/** Wrap annotation copy deterministically so 2D cards stay compact and readable. */
+export function annotationLines(text: string, maxChars = 34): string[] {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return [''];
+  const lines: string[] = [];
+  let current = words[0]!;
+  for (let i = 1; i < words.length; i++) {
+    const word = words[i]!;
+    if (current.length + 1 + word.length <= maxChars) current += ` ${word}`;
+    else { lines.push(current); current = word; }
+  }
+  lines.push(current);
+  return lines;
+}
 
 export interface SvgScene {
   width: number;
@@ -273,6 +322,10 @@ export interface SvgScene {
   membranes: SceneMembrane[];
   /** Compartments drawn as delimited regions; empty for most documents. */
   regions: SceneRegion[];
+  /** Scene-anchored annotations from `step.annotations` (RFC 0010); absent when the step declares none. */
+  annotations?: SceneAnnotation[];
+  /** Semantic camera focus rectangle from `step.focus` (RFC 0010, ADR 0006); absent when the step declares none. */
+  focusBox?: SceneFocusBox;
   /**
    * Callouts the layout could not place clear of everything, with the cost of the place it settled for
    * (`CALLOUT_COST`). Empty when every callout is clear. A record for review and tests; nothing is drawn from it.
@@ -2090,11 +2143,259 @@ export function buildSvgScene(snapshot: MechanismSnapshot, options: SceneOptions
     ? [{ target: site.reference, type: site.lesion, strand: site.lesionStrands!.length > 1 ? 'both' : site.lesionStrands![0]!, x: site.x, y: site.y }]
     : []));
 
+  const tenth = (value: number) => Math.round(value * 10) / 10;
+
+  // ---- Step annotations (RFC 0010, ADR 0006 D2) ----
+  const placedAnnotations: SceneAnnotation[] = [];
+  if (snapshot.step.annotations?.length) {
+    const placedBoxes: Box[] = [];
+    const placedLeaders: Point[][] = [];
+    const lesionBoxes: Box[] = lesions.map(lesion => [lesion.x - 18, lesion.y - 18, lesion.x + 18, lesion.y + 18]);
+    const ANGLES = [
+      -Math.PI / 4, -3 * Math.PI / 4, -Math.PI / 2,
+      Math.PI / 4, 3 * Math.PI / 4, Math.PI / 2,
+      0, Math.PI, -Math.PI / 6, -5 * Math.PI / 6, Math.PI / 6, 5 * Math.PI / 6,
+    ];
+    const DISTANCES = [48, 80, 116, 156, 200];
+
+    snapshot.step.annotations.forEach((item, index) => {
+      const [actorId, siteId] = item.target.split('.');
+      let anchor: Point | undefined;
+      let anchorRadius = 0;
+      let ownerActor: SceneActor | undefined;
+      let anchorSite = false;
+
+      if (siteId) {
+        const site = siteIndex.get(item.target);
+        if (site) {
+          anchor = { x: site.x, y: site.y };
+          anchorRadius = 7;
+          anchorSite = true;
+        } else {
+          const actor = actorIndex.get(actorId!);
+          if (actor) {
+            const local = siteAnchor(actor, siteId, siteSide(actor.actor, siteId));
+            const scale = actor.ghost ? GHOST_SCALE : 1;
+            anchor = { x: actor.x + local.x * scale, y: actor.y + local.y * scale };
+            anchorRadius = 5;
+            ownerActor = actor;
+            anchorSite = true;
+          }
+        }
+      } else {
+        const acid = acidIndex.get(item.target);
+        if (acid) {
+          anchor = { x: acid.sites[0]?.x ?? width / 2, y: acid.y };
+          anchorRadius = HELIX.amplitude * .55;
+        } else {
+          const actor = actorIndex.get(item.target);
+          if (actor) {
+            anchor = { x: actor.x, y: actor.y };
+            anchorRadius = actor.radius * (actor.ghost ? GHOST_SCALE * .72 : .76);
+            ownerActor = actor;
+          }
+        }
+      }
+      if (!anchor) return;
+
+      const lines = annotationLines(item.text);
+      const maxLen = Math.max(...lines.map(line => line.length));
+      const boxW = Math.max(68, Math.round(maxLen * 6.9 + 22));
+      const boxH = lines.length === 1 ? 28 : 14 + lines.length * 15;
+      const key = item.id ?? `${item.target}:${index}`;
+
+      type Candidate = {
+        cx: number; cy: number; tip: Point; leaderStart: Point; leaderMid: Point;
+        box: Box; leader: Point[]; hard: number; ghost: number; total: number; score: number;
+      };
+      let best: Candidate | undefined;
+
+      for (const dist of DISTANCES) {
+        for (const angle of ANGLES) {
+          const [ux, uy] = [Math.cos(angle), Math.sin(angle)];
+          const cx = anchor.x + ux * (anchorRadius + dist + boxW * .34 * Math.abs(ux));
+          const cy = anchor.y + uy * (anchorRadius + dist + boxH * .42 * Math.abs(uy));
+          const tipOffset = anchorSite ? Math.min(anchorRadius, 4) : anchorRadius;
+          const tip: Point = { x: anchor.x + ux * tipOffset, y: anchor.y + uy * tipOffset };
+          const [dx, dy] = [tip.x - cx, tip.y - cy];
+          const edgeT = Math.min(
+            Math.abs(dx) > 1e-4 ? (boxW / 2) / Math.abs(dx) : Infinity,
+            Math.abs(dy) > 1e-4 ? (boxH / 2) / Math.abs(dy) : Infinity,
+          );
+          const leaderStart: Point = { x: cx + dx * Math.min(1, edgeT), y: cy + dy * Math.min(1, edgeT) };
+          const chord = Math.hypot(tip.x - leaderStart.x, tip.y - leaderStart.y) || 1;
+          const bow = Math.min(12, chord * .12);
+          const bendSign = (tip.x - leaderStart.x) * (tip.y - leaderStart.y) >= 0 ? -1 : 1;
+          const leaderMid: Point = {
+            x: (leaderStart.x + tip.x) / 2 - ((tip.y - leaderStart.y) / chord) * bow * bendSign,
+            y: (leaderStart.y + tip.y) / 2 + ((tip.x - leaderStart.x) / chord) * bow * bendSign,
+          };
+          const leader = Array.from({ length: 9 }, (_, step) => {
+            const t = step / 8;
+            return {
+              x: (1 - t) ** 2 * leaderStart.x + 2 * t * (1 - t) * leaderMid.x + t * t * tip.x,
+              y: (1 - t) ** 2 * leaderStart.y + 2 * t * (1 - t) * leaderMid.y + t * t * tip.y,
+            };
+          });
+          const box: Box = [cx - boxW / 2, cy - boxH / 2, cx + boxW / 2, cy + boxH / 2];
+          const padded: Box = [box[0] - 6, box[1] - 4, box[2] + 6, box[3] + 4];
+          const free = leader.slice(0, -2);
+          const lying = bodies.filter(body => meets(box, body.box)).length
+            + labelled.filter(other => meets(padded, labelBox(other))).length
+            + ([...chainBeads, ...chainTexts.map(text => text.box)].some(other => meets(box, other)) ? 1 : 0)
+            + (acidBands.some(band => meets(box, band)) ? 1 : 0)
+            + (membraneBands.some(band => meets(box, band)) ? 1 : 0)
+            + areaNames.filter(name => meets(box, name)).length
+            + lesionBoxes.filter(lbox => meets(box, lbox)).length
+            + placedBoxes.filter(other => meets(padded, other)).length;
+          const crossing = live.filter(other => other !== ownerActor && free.some(point => onBody(other, point))).length
+            + (membraneBands.some(band => free.some(point => within(band, point))) ? 1 : 0)
+            + labelled.filter(other => leader.some(point => within(labelBox(other), point, 2)) || labelLeader(other).slice(0, -1).some(point => within(box, point, 2)) || crosses(leader, labelLeader(other))).length
+            + chainTexts.filter(text => leader.some(point => within(text.box, point, 1)) || crosses(leader, text.leader) || text.leader.some(point => within(box, point, 1))).length
+            + placedBoxes.filter((other, i) => leader.some(point => within(other, point, 2)) || placedLeaders[i]!.some(point => within(box, point, 2)) || crosses(leader, placedLeaders[i]!)).length;
+          const ghost = ghostShapes.filter(shape => meets(box, shape.pill) || boxPoints(box).some(point => onGhostShape(shape, point))).length
+            + (free.some(point => onGhost(point)) ? 1 : 0);
+          const off = offCanvas(box) ? CALLOUT_COST.offCanvas : 0;
+          const hard = lying + crossing;
+          const total = lying * CALLOUT_COST.lying + crossing * CALLOUT_COST.crossing + ghost * CALLOUT_COST.ghost + off;
+          const score = total + dist * .005;
+          if (!best || score < best.score) {
+            best = { cx, cy, tip, leaderStart, leaderMid, box, leader, hard, ghost, total, score };
+          }
+        }
+      }
+
+      if (!best) return;
+      placedBoxes.push(best.box);
+      placedLeaders.push(best.leader);
+      placedAnnotations.push({
+        key,
+        ...(item.id && { id: item.id }),
+        target: item.target,
+        text: item.text,
+        emphasis: item.emphasis ?? 'note',
+        anchor: { x: tenth(best.tip.x), y: tenth(best.tip.y) },
+        x: tenth(best.cx),
+        y: tenth(best.cy),
+        width: boxW,
+        height: boxH,
+        leaderStart: { x: tenth(best.leaderStart.x), y: tenth(best.leaderStart.y) },
+        leaderMid: { x: tenth(best.leaderMid.x), y: tenth(best.leaderMid.y) },
+      });
+      if (best.total > 0) {
+        calloutConflicts.push({ actor: key, kind: 'annotation', cost: best.total, hard: best.hard, ghost: best.ghost });
+      }
+    });
+  }
+
+  // ---- Semantic camera focus (RFC 0010, ADR 0006 D3) ----
+  let focusBox: SceneFocusBox | undefined;
+  if (snapshot.step.focus) {
+    const focusBoxes: Box[] = [];
+    const focusedIds = new Set<string>();
+    const bodyBoxOf = new Map(bodies.map(body => [body.actor.id, body.box]));
+    const acidSpanX = (acid: SceneNucleicAcid, from: number, to: number): [number, number] => {
+      const drawn = acid.excised ? coordinateMapOf(acid, width) : undefined;
+      const scale = width / (acid.length ?? 100);
+      return drawn ? [drawn.place(from), drawn.place(to)] : [from * scale, to * scale];
+    };
+    const addActorFocus = (actor: SceneActor) => {
+      focusBoxes.push(bodyBoxOf.get(actor.id) ?? [actor.x - actor.radius, actor.y - actor.radius, actor.x + actor.radius, actor.y + actor.radius]);
+      if (!actor.ghost && actor.group?.lead !== false) focusBoxes.push(labelBox(actor));
+      if (!actor.ghost && actor.chain) focusBoxes.push(chainCallout(actor).box);
+    };
+
+    for (const actorId of snapshot.step.focus.actors ?? []) {
+      focusedIds.add(actorId);
+      const acid = acidIndex.get(actorId);
+      if (acid) {
+        focusBoxes.push([0, acid.y - HELIX.amplitude - 28, width, acid.y + HELIX.amplitude + 28]);
+      } else {
+        const actor = actorIndex.get(actorId);
+        if (actor) addActorFocus(actor);
+      }
+    }
+
+    if (snapshot.step.focus.target) {
+      const target = snapshot.step.focus.target;
+      focusedIds.add(target);
+      const [actorId, siteId] = target.split('.');
+      if (siteId) {
+        const site = siteIndex.get(target);
+        if (site) {
+          const acid = acidIndex.get(actorId!)!;
+          if (site.at && site.at.from < site.at.to) {
+            const [x0, x1] = acidSpanX(acid, site.at.from, site.at.to);
+            focusBoxes.push([x0 - 24, acid.y - HELIX.amplitude - 34, x1 + 24, acid.y + HELIX.amplitude + 34]);
+          } else {
+            focusBoxes.push([site.x - 90, acid.y - HELIX.amplitude - 36, site.x + 90, acid.y + HELIX.amplitude + 36]);
+          }
+          if (site.lesion) {
+            focusBoxes.push([site.x - 110, site.y - 54, site.x + 110, site.y + 60]);
+          }
+        } else {
+          const actor = actorIndex.get(actorId!);
+          if (actor) {
+            addActorFocus(actor);
+            const local = siteAnchor(actor, siteId, siteSide(actor.actor, siteId));
+            focusBoxes.push([actor.x + local.x - 40, actor.y + local.y - 40, actor.x + local.x + 40, actor.y + local.y + 40]);
+          }
+        }
+      } else {
+        const acid = acidIndex.get(target);
+        if (acid) {
+          if (snapshot.step.focus.span) {
+            const [from, to] = snapshot.step.focus.span;
+            const [x0, x1] = acidSpanX(acid, from, to);
+            focusBoxes.push([x0 - 24, acid.y - HELIX.amplitude - 38, x1 + 24, acid.y + HELIX.amplitude + 38]);
+          } else {
+            focusBoxes.push([0, acid.y - HELIX.amplitude - 38, width, acid.y + HELIX.amplitude + 38]);
+          }
+        } else {
+          const actor = actorIndex.get(target);
+          if (actor) addActorFocus(actor);
+        }
+      }
+    }
+
+    for (const ann of placedAnnotations) {
+      const inFocus = focusedIds.has(ann.target) || [...focusedIds].some(id => ann.target.startsWith(`${id}.`));
+      if (inFocus) {
+        focusBoxes.push([ann.x - ann.width / 2, ann.y - ann.height / 2, ann.x + ann.width / 2, ann.y + ann.height / 2]);
+      }
+    }
+
+    if (focusBoxes.length) {
+      const minX = Math.min(...focusBoxes.map(b => b[0]));
+      const minY = Math.min(...focusBoxes.map(b => b[1]));
+      const maxX = Math.max(...focusBoxes.map(b => b[2]));
+      const maxY = Math.max(...focusBoxes.map(b => b[3]));
+      const padX = 48;
+      const padY = 40;
+      const aspect = width / height;
+      const minW = Math.min(width, 320);
+      const minH = minW / aspect;
+      let boxW = Math.max(minW, (maxX - minX) + padX * 2);
+      let boxH = Math.max(minH, (maxY - minY) + padY * 2);
+      if (boxW / boxH < aspect) boxW = boxH * aspect;
+      else boxH = boxW / aspect;
+      if (boxW >= width || boxH >= height) { boxW = width; boxH = height; }
+      const cx = (minX + maxX) / 2;
+      const cy = (minY + maxY) / 2;
+      const x = Math.max(0, Math.min(width - boxW, cx - boxW / 2));
+      const y = Math.max(0, Math.min(height - boxH, cy - boxH / 2));
+      focusBox = { x: tenth(x), y: tenth(y), width: tenth(boxW), height: tenth(boxH) };
+    }
+  }
+
   return {
     width, height,
     title: snapshot.step.title,
     description: snapshot.step.description ?? '',
-    nucleicAcids, actors, connections, lesions, pairings, ...(joins.length && { joins }), footprints, membranes, regions, calloutConflicts, compartmentConflicts,
+    nucleicAcids, actors, connections, lesions, pairings, ...(joins.length && { joins }), footprints, membranes, regions,
+    ...(placedAnnotations.length && { annotations: placedAnnotations }),
+    ...(focusBox && { focusBox }),
+    calloutConflicts, compartmentConflicts,
   };
 }
 

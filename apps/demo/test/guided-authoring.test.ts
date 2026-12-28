@@ -24,6 +24,7 @@ describe('playground biological templates', () => {
     ]);
 
     for (const template of PLAYGROUND_TEMPLATES) {
+      expect(template.source, `${template.id} schemaVersion`).toContain('schemaVersion: 8');
       const analysis = analyzeYaml(template.source);
       expect(analysis.diagnostics, `${template.id} diagnostics`).toEqual([]);
       expect(analysis.definition, `${template.id} definition`).not.toBeNull();
@@ -168,9 +169,12 @@ describe('guided YAML insertion generators', () => {
 });
 
 describe('AI prompt generator', () => {
-  it('generates a compact schemaVersion 7 prompt containing all builtin actions and a valid example', () => {
+  it('generates a compact schemaVersion 8 prompt containing all builtin actions, focus/annotations guidance, and a valid example', () => {
     const prompt = buildAiPrompt();
-    expect(prompt).toContain('schemaVersion: 7');
+    expect(prompt).toContain('schemaVersion: 8');
+    expect(prompt).toContain('join-strands');
+    expect(prompt).toContain('focus:');
+    expect(prompt).toContain('annotations:');
     for (const action of builtinRegistry.list()) {
       expect(prompt).toContain(`- ${action.type}(`);
     }

@@ -515,6 +515,8 @@ type SemanticContext =
   | { kind: 'alignment' }
   | { kind: 'alignment-side' }
   | { kind: 'step' }
+  | { kind: 'step-focus' }
+  | { kind: 'step-annotation' }
   | { kind: 'action' }
   | { kind: 'scalar-list'; ownerKey: string; parent: SemanticContext }
   | { kind: 'unknown' };
@@ -552,6 +554,9 @@ function classifyPath(path: string[]): SemanticContext {
   if (joined === 'alignments.[].a' || joined === 'alignments.[].b') return { kind: 'alignment-side' };
   if (joined === 'steps.[]') return { kind: 'step' };
   if (joined === 'steps.[].references.[]') return { kind: 'scalar-list', ownerKey: 'references', parent: { kind: 'step' } };
+  if (joined === 'steps.[].focus') return { kind: 'step-focus' };
+  if (joined === 'steps.[].focus.actors.[]') return { kind: 'scalar-list', ownerKey: 'actors', parent: { kind: 'step-focus' } };
+  if (joined === 'steps.[].annotations.[]') return { kind: 'step-annotation' };
   if (isActionPath(path)) return { kind: 'action' };
   if (path.length >= 6 && path[path.length - 1] === '[]' && isActionPath(path.slice(0, -2))) {
     return { kind: 'scalar-list', ownerKey: path[path.length - 2]!, parent: { kind: 'action' } };
@@ -566,7 +571,7 @@ function keyInsertText(key: string, analysis: CursorAnalysis, isCollection?: boo
   if (analysis.inFlow) return `${key}: `;
   if (isCollection && BLOCK_COLLECTION_KEYS.has(key) && !INLINE_ARRAY_KEYS.has(key)) {
     const childIndent = ' '.repeat(analysis.mapIndent + 2);
-    if (key === 'actors' || key === 'sites' || key === 'steps' || key === 'actions' || key === 'sequence' || key === 'parallel' || key === 'alignments' || key === 'interfaces' || key === 'missing' || key === 'nascent' || key === 'open' || key === 'excised') {
+    if (key === 'actors' || key === 'sites' || key === 'steps' || key === 'actions' || key === 'sequence' || key === 'parallel' || key === 'alignments' || key === 'interfaces' || key === 'missing' || key === 'nascent' || key === 'open' || key === 'excised' || key === 'annotations') {
       return `${key}:\n${childIndent}- `;
     }
     return `${key}:\n${childIndent}`;
@@ -833,6 +838,8 @@ function buildContextHelp(
     alignment: { title: 'alignments[]', meta: catalog.defs.alignment! },
     'alignment-side': { title: 'alignment side', meta: catalog.defs.alignmentSide! },
     step: { title: 'steps[]', meta: catalog.defs.step! },
+    'step-focus': { title: 'step.focus', meta: catalog.defs.stepFocus! },
+    'step-annotation': { title: 'step.annotations[]', meta: catalog.defs.stepAnnotation! },
   };
 
   const entry = defMap[semantic.kind];
@@ -892,7 +899,7 @@ export function getYamlCompletions(
     switch (semantic.kind) {
       case 'root':
         if (analysis.key === 'schemaVersion') {
-          raw = [{ label: '7', insertText: '7', kind: 'value', detail: 'current', description: 'Current schema version.' }];
+          raw = [{ label: '8', insertText: '8', kind: 'value', detail: 'current', description: 'Current schema version.' }];
         } else if (analysis.key === 'compartments' && analysis.inFlow) {
           raw = Object.values(STANDARD_COMPARTMENTS).map(comp => ({
             label: comp.id,
@@ -960,6 +967,16 @@ export function getYamlCompletions(
       case 'step':
         if (analysis.key === 'references') raw = referenceSuggestions(symbols);
         break;
+      case 'step-focus':
+        if (analysis.key === 'actors') raw = actorSuggestions(symbols);
+        else if (analysis.key === 'target') raw = [...siteSuggestions(symbols), ...actorSuggestions(symbols)];
+        break;
+      case 'step-annotation':
+        if (analysis.key === 'target') raw = [...siteSuggestions(symbols), ...actorSuggestions(symbols)];
+        else if (analysis.key === 'emphasis') {
+          raw = ['note', 'alert'].map(val => ({ label: val, insertText: val, kind: 'value', detail: 'enum' }));
+        }
+        break;
       case 'action': {
         const actionDef = analysis.siblingValues.type ? registry.get(analysis.siblingValues.type) : undefined;
         raw = actionValueSuggestions(analysis.key, actionDef, symbols, analysis.siblingValues, registry);
@@ -971,6 +988,7 @@ export function getYamlCompletions(
   } else if (semantic.kind === 'scalar-list') {
     if (semantic.ownerKey === 'references') raw = referenceSuggestions(symbols);
     else if (semantic.ownerKey === 'between') raw = actorSuggestions(symbols, type => type === 'dna' || type === 'rna');
+    else if (semantic.parent.kind === 'step-focus' && semantic.ownerKey === 'actors') raw = actorSuggestions(symbols);
     else if (semantic.parent.kind === 'action') {
       if (semantic.ownerKey === 'actors') raw = actorSuggestions(symbols);
     }
@@ -1047,6 +1065,12 @@ export function getYamlCompletions(
         break;
       case 'step':
         raw = suggestionsFromObjectMeta(catalog.defs.step!, analysis);
+        break;
+      case 'step-focus':
+        raw = suggestionsFromObjectMeta(catalog.defs.stepFocus!, analysis);
+        break;
+      case 'step-annotation':
+        raw = suggestionsFromObjectMeta(catalog.defs.stepAnnotation!, analysis);
         break;
       case 'action': {
         const actionType = analysis.siblingValues.type;

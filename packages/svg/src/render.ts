@@ -1,8 +1,8 @@
 import { renderRepeatedMarker } from './repeated-marker';
 import type { LesionType } from '@molecular-motion/core';
 import {
-  areaLabels, actorRepeatedMarker, actorChainGeometry, actorChainReach, actorParticles, chainBase, chainGeometry, hashString, helixPhase, helixY, HELIX, MOLECULE_ACTOR_SCALE, moleculeAtoms, moleculeTopology, calloutText, CHAIN_CALLOUT_PLACES, freeStrandEnds, JOIN, joinGeometry, labelBox, labelGeometry, pairingGeometry, pairingLoopGeometry, relaxedAt, strandIndex, strandMissingAt,
-  type SceneActor, type SceneConnection, type SceneJoin, type SceneMembrane, type SceneNucleicAcid, type SceneRegion, type SvgScene,
+  annotationLines, areaLabels, actorRepeatedMarker, actorChainGeometry, actorChainReach, actorParticles, chainBase, chainGeometry, hashString, helixPhase, helixY, HELIX, MOLECULE_ACTOR_SCALE, moleculeAtoms, moleculeTopology, calloutText, CHAIN_CALLOUT_PLACES, freeStrandEnds, JOIN, joinGeometry, labelBox, labelGeometry, pairingGeometry, pairingLoopGeometry, relaxedAt, strandIndex, strandMissingAt,
+  type SceneActor, type SceneAnnotation, type SceneConnection, type SceneJoin, type SceneMembrane, type SceneNucleicAcid, type SceneRegion, type SvgScene,
 } from './scene';
 import { geometryFrame, type FramePairing, type GeometryFrame } from './frame';
 import { coordinateMapOf } from './coordinate-map';
@@ -65,9 +65,14 @@ export function renderSvg(scene: SvgScene, options: RenderOptions = {}): string 
     ...actors.filter(actor => actor.chain).map(actor => chainLabel(actor)),
     ...scene.lesions.map(lesion => lesionLabel(lesion, actors, scene.width)),
   ].join('');
+  const annotations = compact || !scene.annotations?.length ? '' : scene.annotations.map(annotationMarkup).join('');
 
   const summary = describeScene(scene);
-  const viewBox = compact ? focusViewBox(scene, actors) : `0 0 ${scene.width} ${scene.height}`;
+  const viewBox = compact
+    ? focusViewBox(scene, actors)
+    : scene.focusBox
+      ? `${round(scene.focusBox.x)} ${round(scene.focusBox.y)} ${round(scene.focusBox.width)} ${round(scene.focusBox.height)}`
+      : `0 0 ${scene.width} ${scene.height}`;
   return `<svg class="mm-svg${compact ? ' mm-svg--compact' : ''}" viewBox="${viewBox}" role="img" aria-labelledby="${prefix}-title ${prefix}-description" xmlns="http://www.w3.org/2000/svg">`
     + `<title id="${prefix}-title">${escape(scene.title)}</title><desc id="${prefix}-description">${escape([scene.description, summary].filter(Boolean).join(' '))}</desc>`
     + `<g data-layer="defs">${defs}</g>`
@@ -84,7 +89,9 @@ export function renderSvg(scene: SvgScene, options: RenderOptions = {}): string 
     + (joins ? `<g class="mm-layer" data-layer="joins">${joins}</g>` : '')
     + `<g class="mm-layer" data-layer="connections">${connections}</g>`
     + `<g class="mm-layer" data-layer="actors">${actorMarkup}</g>`
-    + `<g class="mm-layer" data-layer="labels">${labels}</g></svg>`;
+    + `<g class="mm-layer" data-layer="labels">${labels}</g>`
+    // Only steps with annotations get this layer, so every other document renders byte-identically as before.
+    + (annotations ? `<g class="mm-layer" data-layer="annotations">${annotations}</g>` : '') + '</svg>';
 }
 
 /**
@@ -188,9 +195,11 @@ export function describeScene(scene: SvgScene): string {
     held.set(`${mark.actor}@${mark.acid}`, { ...entry, from: Math.min(entry.from, mark.from), to: Math.max(entry.to, mark.to), count: entry.count + 1 });
   }
   const resting = [...held.values()].map(item => `${item.label}${item.count > 1 ? ` ×${item.count}` : ''} also on ${labels.get(item.acid) ?? item.acid} ${item.from}–${item.to}`);
+  const notes = (scene.annotations ?? []).map(annotation => `${annotation.emphasis === 'alert' ? 'Alert' : 'Note'} on ${target(annotation.target)}: ${annotation.text}`);
   return [
     parts.length && `Shown: ${parts.join('; ')}.`, resting.length && `Occupancy: ${resting.join('; ')}.`, lesions.length && `Lesions: ${lesions.join('; ')}.`,
     strands.length && `Strands: ${strands.join('. ')}.`, paired.length && `Pairing: ${paired.join('. ')}.`, joined.length && `Joins: ${joined.join('. ')}.`,
+    notes.length && `Annotations: ${notes.join('; ')}.`,
   ].filter(Boolean).join(' ');
 }
 
@@ -661,6 +670,19 @@ function chainLabel(actor: SceneActor): string {
     + callout(round(tip.x + place.dx), round(tip.y + place.dy), round(tip.x + place.tx), round(tip.y + place.ty), `${label} chain`, place.anchor) + '</g>';
 }
 
+function annotationMarkup(annotation: SceneAnnotation): string {
+  const lines = annotationLines(annotation.text);
+  const left = annotation.x - annotation.width / 2;
+  const top = annotation.y - annotation.height / 2;
+  const leader = `<path class="mm-annotation__leader" d="M${round(annotation.leaderStart.x)} ${round(annotation.leaderStart.y)}Q${round(annotation.leaderMid.x)} ${round(annotation.leaderMid.y)} ${round(annotation.anchor.x)} ${round(annotation.anchor.y)}"/>`
+    + `<circle class="mm-annotation__dot" cx="${round(annotation.anchor.x)}" cy="${round(annotation.anchor.y)}" r="3"/>`;
+  const card = `<rect class="mm-annotation__box" x="${round(left)}" y="${round(top)}" width="${round(annotation.width)}" height="${round(annotation.height)}" rx="8"/>`;
+  const text = lines.length === 1
+    ? `<text class="mm-annotation__text" x="${round(annotation.x)}" y="${round(annotation.y + 4)}" text-anchor="middle">${escape(lines[0]!)}</text>`
+    : `<text class="mm-annotation__text" x="${round(annotation.x)}" y="${round(top + 18)}" text-anchor="middle">${lines.map((line, i) => `<tspan x="${round(annotation.x)}"${i > 0 ? ' dy="15"' : ''}>${escape(line)}</tspan>`).join('')}</text>`;
+  return `<g class="mm-annotation mm-annotation--${annotation.emphasis}" data-key="annotation:${escape(annotation.key)}" data-target="${escape(annotation.target)}" aria-hidden="true">${leader}${card}${text}</g>`;
+}
+
 // ---- Colours ----
 
 function sphereGradient(id: string, color: string): string {
@@ -711,6 +733,15 @@ export const molecularMotionCss = `
 .mm-pill__text{fill:color-mix(in srgb,var(--mm-actor) 55%,var(--mm-ink));font-size:14px;font-weight:650;letter-spacing:.01em}
 .mm-leader{fill:none;stroke:var(--mm-muted);stroke-width:1.1;stroke-linecap:round;stroke-linejoin:round}.mm-label--alert .mm-leader{stroke:var(--mm-alert)}
 .mm-callout{fill:var(--mm-ink);font-size:calc(13px*var(--mm-text-scale,1));font-weight:500}.mm-label--alert .mm-callout{fill:var(--mm-alert);font-weight:600}.mm-label--chain .mm-callout{fill:var(--mm-chain);font-size:calc(12px*var(--mm-text-scale,1))}
+.mm-annotation{transition:opacity .6s ease}
+.mm-annotation__leader{fill:none;stroke:var(--mm-muted);stroke-width:1.3;stroke-dasharray:3 2.5;stroke-linecap:round}
+.mm-annotation__dot{fill:var(--mm-accent);stroke:var(--mm-surface);stroke-width:1.4}
+.mm-annotation__box{fill:color-mix(in srgb,var(--mm-surface) 94%,var(--mm-accent));stroke:color-mix(in srgb,var(--mm-accent) 45%,var(--mm-line));stroke-width:1.2}
+.mm-annotation__text{fill:var(--mm-ink);font-size:calc(12px*var(--mm-text-scale,1));font-weight:550}
+.mm-annotation--alert .mm-annotation__leader{stroke:var(--mm-alert);stroke-dasharray:none}
+.mm-annotation--alert .mm-annotation__dot{fill:var(--mm-alert)}
+.mm-annotation--alert .mm-annotation__box{fill:color-mix(in srgb,var(--mm-alert) 11%,var(--mm-surface));stroke:color-mix(in srgb,var(--mm-alert) 62%,var(--mm-surface))}
+.mm-annotation--alert .mm-annotation__text{fill:var(--mm-alert);font-weight:650}
 .mm-svg--compact .mm-halo{display:none}
 .mm-enter{opacity:0}.mm-exit{opacity:0!important;transition:opacity .45s ease}
 @keyframes mm-pulse{50%{transform:scale(1.18);opacity:.75}}@keyframes mm-breathe{50%{transform:scale(1.06);opacity:.8}}@keyframes mm-bead{from{transform:scale(0);opacity:0}}

@@ -34,7 +34,7 @@ export interface SchemaCatalog {
 }
 
 export const FALLBACK_DESCRIPTIONS: Record<string, string> = {
-  schemaVersion: 'Mechanism schema version (7).',
+  schemaVersion: 'Mechanism schema version (8).',
   mechanism: 'Mechanism metadata: id, name, description and references.',
   compartments: 'Cellular compartments where actors reside or translocate.',
   actors: 'Molecules, proteins, complexes, DNA and RNA participating in the mechanism.',
@@ -63,8 +63,17 @@ export const FALLBACK_DESCRIPTIONS: Record<string, string> = {
   'step.description': 'Detailed biological narrative for the step.',
   'step.keyEvents': 'Bullet list of notable molecular events in this step.',
   'step.references': 'Reference IDs supporting this step.',
+  'step.focus': 'Semantic camera focus naming biological actors, sites, or a nucleic-acid span.',
+  'step.annotations': 'Scene-anchored notes or alerts attached to actors or sites in this step.',
   'step.duration': 'Step duration override in milliseconds.',
   'step.actions': 'Actions (or sequence/parallel groups) executed in this step.',
+  'stepFocus.actors': 'Actor instances or nucleic acids to keep in frame.',
+  'stepFocus.target': 'Focal actor instance or site (actor or actor.site).',
+  'stepFocus.span': 'Optional interbase interval [from, to] on the nucleic acid named by target.',
+  'stepAnnotation.id': 'Optional stable key across steps, unique within the step.',
+  'stepAnnotation.target': 'Actor instance or site (actor or actor.site) the annotation points to.',
+  'stepAnnotation.text': 'Human-readable annotation label shown on the scene.',
+  'stepAnnotation.emphasis': 'Visual emphasis: note (default) or alert.',
   'action.type': 'Registered biological action or alias.',
   'action.sequence': 'Run child actions sequentially one after another.',
   'action.parallel': 'Run child actions concurrently within the same step.',
@@ -91,6 +100,8 @@ export const BLOCK_COLLECTION_KEYS = new Set([
   'nascent',
   'open',
   'excised',
+  'focus',
+  'annotations',
 ]);
 
 export const INLINE_ARRAY_KEYS = new Set([
@@ -159,6 +170,8 @@ export function getSchemaCatalog(registry: ActionRegistry = builtinRegistry): Sc
       footprint: readSchemaObject(actorFootprint, rawDefs, 'footprint'),
       initial: readSchemaObject(actorInitial, rawDefs, 'initial'),
       step: readSchemaObject(rawDefs.step, rawDefs, 'step'),
+      stepFocus: readSchemaObject(rawDefs.stepFocus, rawDefs, 'stepFocus'),
+      stepAnnotation: readSchemaObject(rawDefs.stepAnnotation, rawDefs, 'stepAnnotation'),
     },
   };
   if (registry === builtinRegistry) cachedCatalog = catalog;

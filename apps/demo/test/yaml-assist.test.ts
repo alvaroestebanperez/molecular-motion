@@ -103,10 +103,46 @@ describe('yaml-assist completions', () => {
     expect(getYamlCompletions(siteCtx.source, siteCtx.offset).suggestions.map(s => s.label))
       .toEqual(['top', 'bottom', 'both']);
 
-    const stepCtx = withCursor(`schemaVersion: 7\nsteps:\n  - id: s1\n    |`);
+    const stepCtx = withCursor(`schemaVersion: 8\nsteps:\n  - id: s1\n    |`);
     const stepKeys = getYamlCompletions(stepCtx.source, stepCtx.offset).suggestions.map(s => s.label);
     expect(stepKeys.slice(0, 2)).toEqual(['title', 'actions']);
-    expect(stepKeys).toEqual(expect.arrayContaining(['summary', 'description', 'keyEvents', 'references', 'duration']));
+    expect(stepKeys).toEqual(expect.arrayContaining(['summary', 'description', 'keyEvents', 'references', 'focus', 'annotations', 'duration']));
+
+    const verCtx = withCursor(`schemaVersion: |`);
+    expect(getYamlCompletions(verCtx.source, verCtx.offset).suggestions.map(s => s.label)).toEqual(['8']);
+  });
+
+  it('completes step.focus and step.annotations keys, actors, actor.site targets, and emphasis enums', () => {
+    const base = SAMPLE.replace('schemaVersion: 7', 'schemaVersion: 8');
+
+    const focusKeysCtx = withCursor(`${base}    focus:\n      |`);
+    expect(getYamlCompletions(focusKeysCtx.source, focusKeysCtx.offset).suggestions.map(s => s.label))
+      .toEqual(expect.arrayContaining(['actors', 'target', 'span']));
+
+    const focusTargetCtx = withCursor(`${base}    focus:\n      target: |`);
+    const focusTargets = getYamlCompletions(focusTargetCtx.source, focusTargetCtx.offset).suggestions.map(s => s.label);
+    expect(focusTargets).toEqual(expect.arrayContaining(['dna.lesion', 'dna', 'parp1', 'rad51#1', 'rad51#2', 'rad51#3']));
+
+    const focusActorsFlowCtx = withCursor(`${base}    focus:\n      actors: [parp1, |]`);
+    expect(getYamlCompletions(focusActorsFlowCtx.source, focusActorsFlowCtx.offset).suggestions.map(s => s.label))
+      .toEqual(['dna', 'parp1', 'rad51#1', 'rad51#2', 'rad51#3']);
+
+    const focusActorsBlockCtx = withCursor(`${base}    focus:\n      actors:\n        - |`);
+    expect(getYamlCompletions(focusActorsBlockCtx.source, focusActorsBlockCtx.offset).suggestions.map(s => s.label))
+      .toEqual(['dna', 'parp1', 'rad51#1', 'rad51#2', 'rad51#3']);
+
+    const annKeysCtx = withCursor(`${base}    annotations:\n      - |`);
+    const annKeys = getYamlCompletions(annKeysCtx.source, annKeysCtx.offset).suggestions.map(s => s.label);
+    expect(annKeys.slice(0, 2)).toEqual(['target', 'text']);
+    expect(annKeys).toEqual(expect.arrayContaining(['id', 'emphasis']));
+
+    const annTargetCtx = withCursor(`${base}    annotations:\n      - target: |`);
+    const annTargets = getYamlCompletions(annTargetCtx.source, annTargetCtx.offset).suggestions.map(s => s.label);
+    expect(annTargets).toEqual(expect.arrayContaining(['dna.lesion', 'parp1', 'rad51#1']));
+
+    const annEmphasisCtx = withCursor(`${base}    annotations:\n      - target: dna.lesion\n        text: Break\n        emphasis: |`);
+    expect(getYamlCompletions(annEmphasisCtx.source, annEmphasisCtx.offset).suggestions.map(s => s.label))
+      .toEqual(['note', 'alert']);
   });
 
   it('suggests all registered actions and aliases for action.type', () => {
