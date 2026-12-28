@@ -1,7 +1,15 @@
 // @vitest-environment happy-dom
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { defineMolecularMotionElement, MolecularMotionElement } from '../src/index';
+import {
+  defineMolecularMotionElement,
+  hasThreeRenderer,
+  MolecularMotionElement,
+  registerThreeRenderer,
+  type ThreeRendererModule,
+  type ThreeStageLike,
+  type ThreeStageLikeOptions,
+} from '../src/index';
 
 /** Three steps: a protein appears, binds the DNA at its site, and leaves. */
 const YAML = `
@@ -59,6 +67,7 @@ beforeEach(() => {
   }));
 });
 afterEach(() => {
+  registerThreeRenderer(null);
   document.body.innerHTML = '';
   document.documentElement.removeAttribute('data-theme');
   vi.restoreAllMocks();
@@ -351,4 +360,180 @@ it('registers the tag from the `define` entry, once', async () => {
   await import('../src/define');
   expect(() => defineMolecularMotionElement()).not.toThrow();
   expect(customElements.get('molecular-motion')).toBe(MolecularMotionElement);
+});
+
+describe('optional 3D view', () => {
+  interface MockStageRecord {
+    container: HTMLElement;
+    options?: ThreeStageLikeOptions;
+    stage: ThreeStageLike & {
+      show: ReturnType<typeof vi.fn>;
+      resetView: ReturnType<typeof vi.fn>;
+      setTheme: ReturnType<typeof vi.fn>;
+      selectActor: ReturnType<typeof vi.fn>;
+      dispose: ReturnType<typeof vi.fn>;
+    };
+  }
+
+  function createMockThree(config: { webgl?: boolean; throwOnConstruct?: boolean } = {}) {
+    const instances: MockStageRecord[] = [];
+    const isWebGLAvailable = vi.fn(() => config.webgl ?? true);
+    class MockThreeStage implements ThreeStageLike {
+      readonly element = document.createElement('div');
+      readonly show = vi.fn();
+      readonly resetView = vi.fn();
+      readonly setTheme = vi.fn();
+      readonly selectActor = vi.fn();
+      readonly dispose = vi.fn(() => { this.element.remove(); });
+      constructor(container: HTMLElement, options?: ThreeStageLikeOptions) {
+        if (config.throwOnConstruct) throw new Error('WebGL context refused');
+        this.element.className = 'mm-three';
+        container.append(this.element);
+        instances.push({ container, options, stage: this });
+      }
+    }
+    const module: ThreeRendererModule = { ThreeStage: MockThreeStage, isWebGLAvailable };
+    return { module, instances, isWebGLAvailable };
+  }
+
+  it('keeps the 2D/3D switch hidden by default and never loads 3D unless requested', () => {
+    const element = mount();
+    expect(hasThreeRenderer()).toBe(false);
+    expect(find(element, '.mm-view-switch').hidden).toBe(true);
+    expect(find(element, '.mm-stage__svg').hidden).toBe(false);
+    expect(find(element, '.mm-stage__three').hidden).toBe(true);
+  });
+
+  it('shows the 2D/3D switch when a lazy loader is registered and only loads 3D when activated', async () => {
+    const { module, instances } = createMockThree();
+    const loader = vi.fn(async () => module);
+    registerThreeRenderer(loader);
+    expect(hasThreeRenderer()).toBe(true);
+
+    const element = mount();
+    expect(find(element, '.mm-view-switch').hidden).toBe(false);
+    expect(find(element, '[data-view="2d"]').getAttribute('aria-pressed')).toBe('true');
+    expect(find(element, '[data-view="3d"]').getAttribute('aria-pressed')).toBe('false');
+    // Lazy loader is not called while staying in 2D.
+    expect(loader).not.toHaveBeenCalled();
+
+    // Clicking 3D loads the renderer, mounts ThreeStage inside Shadow DOM, and hides SVG.
+    find<HTMLButtonElement>(element, '[data-view="3d"]').click();
+    await settle();
+    expect(loader).toHaveBeenCalledOnce();
+    expect(instances).toHaveLength(1);
+    expect(find(element, '.mm-stage__three').hidden).toBe(false);
+    expect(find(element, '.mm-stage__svg').hidden).toBe(true);
+    expect(find(element, '.mm-stage__three .mm-three')).toBeTruthy();
+    expect(find(element, '[data-view="3d"]').getAttribute('aria-pressed')).toBe('true');
+    expect(instances[0]!.stage.show).toHaveBeenCalledWith(expect.objectContaining({ title: 'Free protein' }), { animate: false });
+
+    // Stepping updates the 3D stage with animation.
+    button(element, 'Next step').click();
+    expect(instances[0]!.stage.show).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Bound protein' }), { animate: true });
+
+    // Switching back to 2D disposes ThreeStage and restores SVG.
+    find<HTMLButtonElement>(element, '[data-view="2d"]').click();
+    expect(instances[0]!.stage.dispose).toHaveBeenCalledOnce();
+    expect(find(element, '.mm-stage__three').hidden).toBe(true);
+    expect(find(element, '.mm-stage__svg').hidden).toBe(false);
+    expect(find(element, '.mm-stage svg [data-actor="p"]')).toBeTruthy();
+  });
+
+  it('starts in 3D with view="3d", syncs theme, actor selection and disposes on disconnect', async () => {
+    const { module, instances } = createMockThree();
+    registerThreeRenderer(module);
+
+    const element = mount('view="3d" theme="dark"');
+    await settle();
+    expect(instances).toHaveLength(1);
+    const { options, stage } = instances[0]!;
+    expect(options?.theme).toBe('dark');
+
+    // Theme changes forward to ThreeStage.
+    element.setAttribute('theme', 'light');
+    expect(stage.setTheme).toHaveBeenCalledWith('light');
+
+    // Actor selection from ThreeStage updates the player note without triggering SVG click clearing.
+    options?.onSelectActor?.('p');
+    expect(find(element, '.mm-note').textContent).toBe('Protein P — It binds DNA.');
+    // Clicking the 3D host does not clear the 3D selection.
+    stage.element.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(find(element, '.mm-note').textContent).toBe('Protein P — It binds DNA.');
+
+    // Pressing Escape clears selection in both player and ThreeStage.
+    press(element, 'Escape');
+    expect(find(element, '.mm-note').textContent).toBe('');
+    expect(stage.selectActor).toHaveBeenCalledWith(null);
+
+    // Disconnecting disposes ThreeStage cleanly; reconnecting remounts it.
+    element.remove();
+    expect(stage.dispose).toHaveBeenCalledOnce();
+    document.body.append(element);
+    await settle();
+    expect(instances).toHaveLength(2);
+  });
+
+  it('falls back cleanly to SVG when WebGL 2 is unavailable or ThreeStage fails to construct', async () => {
+    const noWebgl = createMockThree({ webgl: false });
+    registerThreeRenderer(noWebgl.module);
+
+    // Automatic fallback on view="3d" stays silent and renders SVG.
+    const element = mount('view="3d"');
+    await settle();
+    expect(noWebgl.isWebGLAvailable).toHaveBeenCalled();
+    expect(noWebgl.instances).toHaveLength(0);
+    expect(find(element, '.mm-stage__svg').hidden).toBe(false);
+    expect(find(element, '.mm-stage svg [data-actor="p"]')).toBeTruthy();
+    expect(find(element, '[data-view="2d"]').getAttribute('aria-pressed')).toBe('true');
+    expect(find(element, '.mm-view-switch__status').textContent).toBe('');
+
+    // Explicit click on 3D explains why 3D is unavailable.
+    find<HTMLButtonElement>(element, '[data-view="3d"]').click();
+    await settle();
+    expect(find(element, '.mm-view-switch__status').textContent).toContain('WebGL 2');
+    expect(find(element, '[data-view="2d"]').getAttribute('aria-pressed')).toBe('true');
+
+    // Constructor throw also falls back cleanly to SVG.
+    const broken = createMockThree({ webgl: true, throwOnConstruct: true });
+    registerThreeRenderer(broken.module);
+    find<HTMLButtonElement>(element, '[data-view="3d"]').click();
+    await settle();
+    expect(find(element, '.mm-stage__svg').hidden).toBe(false);
+    expect(find(element, '[data-view="2d"]').getAttribute('aria-pressed')).toBe('true');
+    expect(find(element, '.mm-view-switch__status').textContent).toContain('3D');
+  });
+
+  it('falls back cleanly to SVG when no renderer is available or the loader rejects', async () => {
+    const failing = vi.fn(async () => { throw new Error('Network error'); });
+    registerThreeRenderer(failing);
+
+    const element = mount('view="3d"');
+    await settle();
+    expect(failing).toHaveBeenCalledOnce();
+    expect(find(element, '.mm-stage__svg').hidden).toBe(false);
+    expect(find(element, '.mm-stage svg [data-actor="p"]')).toBeTruthy();
+    expect(find(element, '[data-view="2d"]').getAttribute('aria-pressed')).toBe('true');
+
+    // Late registration activates 3D on an element that asked for view="3d".
+    const { module, instances } = createMockThree();
+    registerThreeRenderer(module);
+    await settle();
+    expect(instances).toHaveLength(1);
+    expect(find(element, '.mm-stage__three').hidden).toBe(false);
+  });
+
+  it('handles view="3d" without a registered renderer by falling back cleanly when unavailable', async () => {
+    vi.useRealTimers();
+    // No registerThreeRenderer call: attempts dynamic import of @molecular-motion/three; in happy-dom
+    // without WebGL 2 (or if the module cannot be imported), falls back cleanly to SVG.
+    const element = mount('view="3d"');
+    await vi.waitFor(() => {
+      expect(find(element, '[data-view="3d"]').getAttribute('aria-busy')).toBe('false');
+      expect(find(element, '[data-view="2d"]').getAttribute('aria-pressed')).toBe('true');
+    });
+    expect(find(element, '.mm-view-switch').hidden).toBe(false);
+    expect(find(element, '.mm-stage__svg').hidden).toBe(false);
+    expect(find(element, '.mm-stage svg [data-actor="p"]')).toBeTruthy();
+  });
 });

@@ -19,5 +19,6 @@ export default defineConfig({
   minify: true,
   splitting: false,
   noExternal: [/.*/],
+  define: { __MM_STANDALONE__: 'true' },
   banner: { js: `/*! @molecular-motion/element, MIT\n\n${read('LICENSE')}\n\nIncludes yaml, ISC\n\n${read(join(yaml, 'LICENSE'))}\n*/` },
 });
