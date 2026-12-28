@@ -53,7 +53,7 @@ import { parseMechanism } from '@molecular-motion/core/yaml';
 import { buildSvgScene, exportSvg, mechanismReservation, renderSvg } from '@molecular-motion/svg';
 import { MolecularMechanism } from '@molecular-motion/react';
 import { isWebGLAvailable, ThreeStage } from '@molecular-motion/three';
-import { MolecularMotionElement } from '@molecular-motion/element';
+import { hasThreeRenderer, MolecularMotionElement, registerThreeRenderer } from '@molecular-motion/element';
 import '@molecular-motion/element/define';
 import '@molecular-motion/element/standalone';
 import { createElement } from 'react';
@@ -68,8 +68,10 @@ if (!exportSvg(buildSvgScene(mechanism.at(0)), { theme: 'light' }).includes('<st
 if (!renderToString(createElement(MolecularMechanism, { definition: mechanism.definition, controls: true })).includes('<svg')) throw new Error('the player did not render');
 // The three.js renderer draws only in a browser, but loads anywhere.
 if (typeof ThreeStage !== 'function' || isWebGLAvailable()) throw new Error('the three.js renderer did not load without a DOM');
+if (typeof ThreeStage.prototype.selectActor !== 'function' || typeof ThreeStage.prototype.capturePng !== 'function' || typeof ThreeStage.prototype.toDataURL !== 'function') throw new Error('ThreeStage is missing selection or capture methods');
 // The Web Component loads where there is no DOM too, from each of its entries.
-if (!MolecularMotionElement.observedAttributes.includes('src')) throw new Error('the element did not load without a DOM');
+if (!MolecularMotionElement.observedAttributes.includes('src') || !MolecularMotionElement.observedAttributes.includes('view')) throw new Error('the element did not load without a DOM');
+if (typeof registerThreeRenderer !== 'function' || hasThreeRenderer()) throw new Error('the element 3D renderer registry did not load cleanly');
 // The two entries of core are one package: an error thrown by the YAML entry is the class the main entry exports.
 if ('parseMechanism' in core) throw new Error('the main entry of core exports parseMechanism');
 try { parseMechanism('actors: ['); throw new Error('invalid YAML was accepted'); }

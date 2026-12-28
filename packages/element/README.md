@@ -43,6 +43,7 @@ A file on another domain needs CORS headers. In Markdown use `src`: many process
 | `autoplay` | Play on load, unless the reader prefers reduced motion. Keep the controls if you use it, so that everyone can pause. |
 | `loop` | Start again after the last step. |
 | `step-duration` | Minimum time on each step while playing, in ms. Default 2600. A step's own `duration` takes precedence. |
+| `view` | `2d` (default) or `3d`. Keeps SVG by default so `three` is never downloaded unless requested. Falls back cleanly to SVG if WebGL 2 or `@molecular-motion/three` is unavailable. |
 
 For `autoplay` and `loop`, `"false"` is the same as leaving them out. Changes to the attributes and to the inline YAML are followed.
 
@@ -80,8 +81,25 @@ npm install @molecular-motion/element
 | Import | |
 | --- | --- |
 | `@molecular-motion/element/define` | Registers the tag. The only entry with a side effect. |
-| `@molecular-motion/element` | `defineMolecularMotionElement()`, to register it yourself, and the class `MolecularMotionElement`. |
-| `@molecular-motion/element/standalone` | The file for a CDN, everything included. |
+| `@molecular-motion/element` | `defineMolecularMotionElement()`, `registerThreeRenderer()`, `hasThreeRenderer()`, and the class `MolecularMotionElement`. |
+| `@molecular-motion/element/standalone` | The file for a CDN, everything included (without `three`). |
+
+## Optional 3D view
+
+The standalone CDN bundle stays lightweight and never bundles `three`. To enable the 3D view and show a **2D | 3D** switch in the player header, register `@molecular-motion/three` (lazily, so `three` is only fetched when 3D is active):
+
+```ts
+import '@molecular-motion/element/define';
+import { registerThreeRenderer } from '@molecular-motion/element';
+
+registerThreeRenderer(() => import('@molecular-motion/three'));
+```
+
+```html
+<molecular-motion src="/mechanisms/dna-repair.yaml" view="3d"></molecular-motion>
+```
+
+When `view="3d"` is set in a bundler or import-map environment without calling `registerThreeRenderer()`, the element attempts a dynamic import of `@molecular-motion/three` and falls back to the SVG renderer if WebGL 2 or `@molecular-motion/three` is not available.
 
 All of them can be imported in server-rendered code, where they do nothing; the figure is drawn in the browser. Until then inline YAML in a `<script>` is not visible. If you write it as text, hide it with `molecular-motion:not(:defined) { display: none }`.
 

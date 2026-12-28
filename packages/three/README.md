@@ -32,10 +32,13 @@ The figure fills its container; without a height of its own it is 16:9. Readers 
 
 | | |
 | --- | --- |
-| `new ThreeStage(container, { theme, drift })` | `theme` is `'auto'` (default), `'light'` or `'dark'`. `drift: false` stops the idle movement, and then the figure is only redrawn when something changes: use it for pages with several figures. |
+| `new ThreeStage(container, { theme, drift, zoom, onSelectActor })` | `theme` is `'auto'` (default), `'light'` or `'dark'`. `drift: false` stops the idle movement, and then the figure is only redrawn when something changes: use it for pages with several figures. `zoom: true` enables bounded wheel/pinch zoom (off by default). `onSelectActor` is called when the reader clicks an actor (or empty space, with `null`). |
 | `show(scene, { animate })` | Draws a scene, moving there from the one on show unless `animate` is `false`. |
+| `selectActor(actorId)` | Highlights an actor and its label, or clears the selection with `null`. |
 | `resetView()` | Back to the front view. |
 | `setTheme(theme)` | `'auto'` follows `[data-theme]` or `.mm-theme-dark` on an ancestor, else the OS preference. |
+| `toDataURL(type?, quality?)` | Renders the current frame and encodes the WebGL canvas as a data URL (defaults to `'image/png'`). |
+| `capturePng()` | Renders the current frame and resolves to a PNG `Blob` of the WebGL canvas. |
 | `dispose()` | Removes the figure and frees its GPU memory. |
 
 In React, create the stage in an effect and dispose of it on the way out:
@@ -51,8 +54,8 @@ return <div ref={host} />;
 ## What it does not do
 
 - Shapes are schematic, like the SVG silhouettes they come from. They are not PDB structures, and depth carries no meaning.
-- Actors cannot be selected, and there are no playback controls. For a player use [`@molecular-motion/react`](https://www.npmjs.com/package/@molecular-motion/react).
-- It does not export images. Use `exportSvg` and `exportPng` of [`@molecular-motion/svg`](https://www.npmjs.com/package/@molecular-motion/svg), which also draw thumbnails and the fallback without WebGL.
+- There are no playback controls. For a player use [`@molecular-motion/react`](https://www.npmjs.com/package/@molecular-motion/react) or [`@molecular-motion/element`](https://www.npmjs.com/package/@molecular-motion/element).
+- `capturePng()` and `toDataURL()` capture the WebGL canvas without the HTML label overlay; for standalone labelled figures and thumbnails, use `exportSvg` and `exportPng` of [`@molecular-motion/svg`](https://www.npmjs.com/package/@molecular-motion/svg).
 
 The figure is one image to assistive technology, described by the same text as the SVG. `prefers-reduced-motion` turns off the transitions and the idle movement. The package loads without a DOM, so it can be imported in server-rendered code; create the stage in the browser.
 

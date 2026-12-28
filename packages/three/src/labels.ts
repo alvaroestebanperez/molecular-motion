@@ -29,6 +29,7 @@ export class LabelLayer {
   private fixed: Fixed[] = []; private bodies: Source[] = [];
   /** Points along everything flat that a label should not cover: strands, base pairs and lipids. */
   private strands: THREE.Vector3[] = [];
+  private selectedActor: string | null = null;
   private width = 0; private height = 0;
 
   constructor(private readonly placed: ReadonlyMap<string, Whereabouts>) {
@@ -69,7 +70,38 @@ export class LabelLayer {
       }
       if (actor.chain && !actor.ghost) add(`chain:${actor.id}`, 'chain', actor.chain.label, [{ id: actor.id, owner: `${actor.actor}:chain`, discs: chainDiscs(actor) }]);
     }
+    this.applySelected();
     this.measure();
+  }
+
+  /** Highlight the label and leader of `actorId`, or clear the highlight with `null`. */
+  setSelected(actorId: string | null) {
+    this.selectedActor = actorId;
+    this.applySelected();
+  }
+
+  /** Return the non-ghost actor id whose pill label covers `(clientX, clientY)`, if any. */
+  actorAt(clientX: number, clientY: number): string | null {
+    for (const item of this.callouts) {
+      if (!item.pill || item.plain) continue;
+      const rect = item.element.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) continue;
+      if (clientX >= rect.left && clientX <= rect.right && clientY >= rect.top && clientY <= rect.bottom) {
+        return item.source[0]?.id ?? null;
+      }
+    }
+    return null;
+  }
+
+  private applySelected() {
+    for (const item of this.callouts) {
+      const selected = item.pill && !item.plain && this.selectedActor !== null && item.source.some(source => source.id === this.selectedActor);
+      item.element.classList.toggle('mm-three__tag--selected', selected);
+      if (item.paths) {
+        item.paths.line.classList.toggle('mm-three__line--selected', selected);
+        item.paths.head.classList.toggle('mm-three__head--selected', selected);
+      }
+    }
   }
 
   private drawEnds(scene: SvgScene) {
