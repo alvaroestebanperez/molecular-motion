@@ -1,4 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
+import { GuidedBuilder } from './GuidedBuilder';
+import type { GuidedInsertResult } from './guided-yaml';
 import {
   applyYamlSuggestion,
   cursorPositionAt,
@@ -182,6 +184,22 @@ export function YamlEditor({
     }
   };
 
+  const applyGuidedInsert = (result: GuidedInsertResult) => {
+    pendingSelectionRef.current = { start: result.caret, end: result.caret };
+    onChange(result.value);
+    onCursorChange(result.caret);
+    setOpen(false);
+    setTabMovesFocus(false);
+    const textarea = textareaRef.current;
+    if (textarea) {
+      textarea.focus();
+      const { line } = cursorPositionAt(result.value, result.caret);
+      const style = typeof getComputedStyle === 'function' ? getComputedStyle(textarea) : null;
+      const lineHeight = parseFloat(style?.lineHeight ?? '') || 21;
+      textarea.scrollTop = Math.max(0, (line - 4) * lineHeight);
+    }
+  };
+
   return <div className="panel editor">
     <div className="editor__bar">
       <label htmlFor={editorId}><b>mechanism.yaml</b></label>
@@ -202,6 +220,8 @@ export function YamlEditor({
         <i className={hasError ? 'invalid' : ''}>{hasError ? 'Invalid' : 'Valid'}</i>
       </div>
     </div>
+
+    <GuidedBuilder source={source} cursorOffset={cursorOffset} onApply={applyGuidedInsert} />
 
     <div className="editor__body">
       <textarea
