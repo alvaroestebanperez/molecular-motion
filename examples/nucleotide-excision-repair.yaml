@@ -106,6 +106,8 @@ steps:
       - A bulky adduct forms on the top strand at coordinate 38
       - Both DNA backbones remain unbroken
     references: [scharer-2013, marteijn-2014]
+    annotations:
+      - { id: uv-lesion, target: dna.lesion, text: "Helix-distorting UV photoproduct", emphasis: alert }
     actions:
       - { type: damage, target: dna.lesion, lesion: adduct }
 
@@ -170,6 +172,10 @@ steps:
       - XPF–ERCC1 nicks the top strand at coordinate 26 (5′ of the lesion)
       - XPG nicks the top strand at coordinate 50 (3′ of the lesion)
     references: [scharer-2013, marteijn-2014]
+    focus: { target: dna.bubble, actors: [xpf, xpa, xpg] }
+    annotations:
+      - { id: cut-5p, target: dna.cut-5p, text: "5′ cut (XPF–ERCC1)", emphasis: alert }
+      - { id: cut-3p, target: dna.cut-3p, text: "3′ cut (XPG)", emphasis: alert }
     actions:
       - { type: cleave, target: dna.cut-5p, lesion: nick, by: xpf }
       - { type: cleave, target: dna.cut-3p, lesion: nick, by: xpg }
@@ -216,6 +222,9 @@ steps:
       - RPA vacates the single-stranded template
       - Pol δ–PCNA extends the top strand by 24 nucleotides across 26–50
     references: [scharer-2013, marteijn-2014]
+    focus: { target: dna.bubble, actors: [pol-delta] }
+    annotations:
+      - { id: fill-patch, target: dna.cut-5p, text: "Pol δ fills 24-nt gap 5′→3′", emphasis: note }
     actions:
       - { type: unbind, actor: tfiih, target: excised-oligo }
       - { type: hide, actor: tfiih }

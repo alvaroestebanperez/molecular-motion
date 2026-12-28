@@ -1,7 +1,7 @@
 # @author Álvaro Esteban Pérez
 # @category DNA repair
-# @poster ligation
-schemaVersion: 7
+# @poster resolution
+schemaVersion: 8
 mechanism:
   id: double-holliday-junction
   name: Double Holliday junction resolved as a crossover
@@ -20,6 +20,7 @@ actors:
   - id: sister
     type: dna
     label: Sister chromatid
+    color: "#d97706"
     compartment: nucleus
     nucleic: { length: 80 }
     sites:
@@ -60,11 +61,18 @@ steps:
       - { type: ligate, target: dna.break }
   - id: nicking
     title: A resolvase nicks the left junction
+    focus: { target: dna.hj-left, actors: [dna, sister] }
+    annotations:
+      - { id: nick-hj, target: dna.hj-left, text: "Symmetrical nicks at left junction", emphasis: alert }
     actions:
       - { type: cleave, target: dna.hj-left }
       - { type: cleave, target: sister.hj-left }
   - id: resolution
     title: The junctions are resolved as a crossover
+    focus: { actors: [dna, sister] }
+    annotations:
+      - { id: left-xover, target: dna.hj-left, text: "Top strands reconnected", emphasis: note }
+      - { id: right-xover, target: dna.hj-right, text: "Bottom strands reconnected", emphasis: note }
     actions:
       - { type: reconnect-strands, target: dna.hj-left, with: sister.hj-left }
       - { type: reconnect-strands, target: dna.hj-right, with: sister.hj-right }

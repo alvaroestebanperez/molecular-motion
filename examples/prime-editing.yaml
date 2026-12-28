@@ -151,6 +151,9 @@ steps:
       - RuvC nicks the top strand at coordinate 31
       - The target bottom strand remains unbroken
     references: [anzalone-2019]
+    focus: { target: dna.nick, actors: [pe2] }
+    annotations:
+      - { id: nick-note, target: dna.nick, text: "RuvC nicks non-target strand (no DSB)", emphasis: alert }
     actions:
       - { type: cleave, target: dna.nick, lesion: nick, by: pe2 }
 
@@ -167,6 +170,10 @@ steps:
       - Reverse transcriptase copies 18 nucleotides from the pegRNA RTT
       - The unedited downstream top strand remains as a competing 5′-flap
     references: [anzalone-2019, chen-liu-2023]
+    focus: { actors: [dna, flap, pegrna, pe2] }
+    annotations:
+      - { id: join-note, target: dna.nick, text: "Asymmetric join into 3′-flap", emphasis: note }
+      - { id: rt-note, target: flap.body, text: "Reverse-transcribed edit", emphasis: note }
     actions:
       - { type: show, actor: flap }
       - { type: join-strands, from: dna.nick, to: flap.start, by: pe2 }
@@ -204,6 +211,9 @@ steps:
       - FEN1 removes the 18-nt unedited 5′-flap starting from the exposed 5′ end at coordinate 31
       - The edited 3′-flap base-pairs with the target bottom strand across 31–49
     references: [anzalone-2019, chen-liu-2023]
+    focus: { target: dna.nick, actors: [fen1, flap] }
+    annotations:
+      - { id: flap-cut, target: dna.nick, text: "FEN1 removes unedited 5′-flap", emphasis: alert }
     actions:
       - { type: recruit, actor: fen1, target: dna.nick }
       - { type: resect, target: dna.nick, length: 18, by: fen1 }
@@ -221,6 +231,9 @@ steps:
       - A second asymmetric join seals the 3′ end of the edited flap into the target top strand
       - The edited sequence is now covalently integrated into one continuous duplex
     references: [anzalone-2019, chen-liu-2023]
+    focus: { target: dna.flap-end, actors: [lig1, flap] }
+    annotations:
+      - { id: seal-note, target: dna.flap-end, text: "LIG1 seals edited strand", emphasis: note }
     actions:
       - { type: unbind, actor: fen1, target: dna }
       - { type: hide, actor: fen1 }
