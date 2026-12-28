@@ -3,7 +3,7 @@ import { repeatedMarkerGeometry, renderRepeatedMarker } from '../repeated-marker
 import {
   type ProteinSphere, proteinGeometry, type ProteinPoint,
 } from './protein-geometry';
-import { type ContactShape, proteinSurfacePoint } from './contact';
+import type { ContactShape } from './contact';
 import { round } from './shared';
 
 export type ModificationVisualKind = 'phosphorylation' | 'acetylation' | 'methylation' | 'ubiquitination' | 'sumoylation' | 'glycosylation' | 'parylation';

@@ -39,7 +39,7 @@ export function densify(points: readonly Point[], closed: boolean, step = 2): Po
 /** Every membrane drawn in `svg`: root classes, outer/inner head counts and its decoded layers. */
 export function membranes(svg: string) {
   const pattern = /<g class="(mm-primitive mm-primitive--membrane[^"]*)" data-heads="(\d+) (\d+)"><path class="mm-membrane__core" d="([^"]+)"[^>]*\/><path class="mm-membrane__tails" d="([^"]+)"\/><path class="mm-membrane__head-rims" d="([^"]+)"[^>]*\/><path class="mm-membrane__heads" d="([^"]+)"[^>]*\/><\/g>/g;
-  return [...svg.matchAll(pattern)].map(([, className, outer, inner, core, tails, rims, heads]) => {
+  return [...svg.matchAll(pattern)].map(([, className, outer, , core, tails, rims, heads]) => {
     const centres = subpaths(heads!).map(points => points[0]!);
     return {
       className: className!, closed: /z$/i.test(core!), core: subpaths(core!)[0]!, tails: subpaths(tails!), rims: rims!, headPath: heads!,

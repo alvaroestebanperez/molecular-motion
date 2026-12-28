@@ -86,6 +86,7 @@ export class MolecularMotionElement extends Base {
     const until = (observer: { disconnect(): void }) => signal.addEventListener('abort', () => observer.disconnect());
 
     const theme = new MutationObserver(() => this.#applyTheme());
+    // eslint-disable-next-line @typescript-eslint/no-this-alias -- the walk up the tree starts at the element
     for (let node: HTMLElement | null = this; node; node = node.parentElement) theme.observe(node, { attributes: true, attributeFilter: ['class', 'data-theme'] });
     until(theme);
     window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener('change', () => this.#applyTheme(), { signal });

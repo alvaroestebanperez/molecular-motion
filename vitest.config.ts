@@ -2,6 +2,8 @@ import { fileURLToPath, URL } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
+  // Rendering a whole mechanism takes a second or two alone, and several times that with every core busy.
+  test: { testTimeout: 20_000 },
   resolve: {
     alias: {
       // The more specific entries first: an alias matches by prefix.

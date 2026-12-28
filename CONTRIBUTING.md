@@ -38,6 +38,15 @@ npm install
 npm run dev
 ```
 
+While working, these two take about a second:
+
+```bash
+npm run lint
+npm run typecheck:fast
+```
+
+Both use [Bun](https://bun.com/docs/lint), which `npm install` adds as a development dependency. The packages, the tests and `npm run typecheck` still run on Node.js and `tsc`.
+
 Run the complete validation suite before submitting a pull request:
 
 ```bash

@@ -6,7 +6,6 @@ import { parseMechanism } from '@molecular-motion/core/yaml';
 import { buildSvgScene, mechanismReservation, type SvgScene } from '@molecular-motion/svg';
 import type { P2 } from '../../src/callouts';
 import { ThreeStage, type ThreeStageOptions } from '../../src/index';
-import { pieces } from '../../src/surface';
 
 declare const EXAMPLES: Record<string, string>;
 const scenes: Record<string, SvgScene[]> = Object.fromEntries(Object.entries(EXAMPLES).map(([name, source]) => {

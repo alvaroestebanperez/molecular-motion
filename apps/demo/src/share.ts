@@ -97,6 +97,6 @@ export async function openShare(path: string, examples: readonly ShareExample[])
     return document;
   } catch (error) {
     if (error instanceof Error && error.message === TOO_LARGE) throw error;
-    throw new Error(INVALID);
+    throw new Error(INVALID, { cause: error });
   }
 }

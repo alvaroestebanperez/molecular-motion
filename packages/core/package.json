@@ -48,7 +48,8 @@
   ],
   "scripts": {
     "build": "tsup src/index.ts src/yaml.ts --format esm --dts --clean",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "typecheck:fast": "bun check"
   },
   "dependencies": {
     "yaml": "^2.8.0"

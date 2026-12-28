@@ -16,7 +16,7 @@ export function renderPages() {
   const pages = new Map();
   for (const name of readdirSync(source).filter(name => name.endsWith('.md'))) {
     const markdown = readFileSync(join(source, name), 'utf8');
-    const text = markdown.replace(/```[\s\S]*?```|(!?\[[^\[\]\n]*\]\()([^\s)]+)\)/g, (match, label, href) => {
+    const text = markdown.replace(/```[\s\S]*?```|(!?\[[^[\]\n]*\]\()([^\s)]+)\)/g, (match, label, href) => {
       if (!label || href.startsWith('https://') || href.startsWith('#')) return match;
       const [path, anchor = ''] = href.split('#');
       const target = resolve(source, path);
