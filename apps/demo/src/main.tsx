@@ -5,11 +5,13 @@ import { buildSvgScene, exportPng, exportSvg, mechanismReservation, type LayoutR
 import {
   MechanismStage, PlaybackControls, StepDetails, StepThumbnails, StepTimeline, VisualVocabulary, useMechanismPlayer, useMolecularMotionStyles,
 } from '@molecular-motion/react';
+import { AiPromptButton } from './AiPromptButton';
 import { EXAMPLES, PROTEIN_VISUALS, type Example } from './examples';
 import { Logo } from './Logo';
 import { MovieButton } from './movie/MovieButton';
 import { ShareButton } from './ShareButton';
 import { openShare, type SharedMechanism } from './share';
+import { TemplateMenu } from './TemplateMenu';
 import { InteractiveMechanism, ThreeFigure, useStageView, ViewSwitch } from './ThreeFigure';
 import { DiagnosticsPanel, YamlEditor } from './YamlEditor';
 import { analyzeYaml, type YamlDiagnostic } from './yaml-assist';
@@ -317,6 +319,13 @@ function PlaygroundEditor({ initial, shared, save }: { initial: SharedMechanism;
         <p>{shared ? 'You’re editing a copy. Share again to send your changes.' : 'Edit a mechanism in YAML and watch the visualization update.'}</p>
       </div>
       <div className="playground__actions">
+        {!shared && <TemplateMenu onSelect={template => {
+          setRevision(previous => previous + 1);
+          setSource(template.source);
+          setStepIndex(0);
+          setCursorOffset(0);
+        }} />}
+        <AiPromptButton />
         <MovieButton definition={analysis.definition} download={download} />
         <ShareButton definition={analysis.definition} source={source} stepIndex={stepIndex} examples={EXAMPLES} />
       </div>
