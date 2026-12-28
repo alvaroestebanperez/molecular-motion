@@ -8,8 +8,12 @@ const ROOM = { x: 40, y: 50 };
 /** Compartment names stand at the left edge, so there bodies keep further from it. The view may pass the canvas edge for it. */
 const AREA_ROOM = 125;
 
-/** Close in on what this step shows. Bounds keep the zoom gentle, so consecutive steps stay comparable. */
+/** Close in on what this step shows. Uses `scene.focusBox` when present (RFC 0010, ADR 0006); otherwise bounds keep the zoom gentle. */
 export function frameScene(scene: SvgScene): View {
+  if (scene.focusBox) {
+    const { x, y, width, height } = scene.focusBox;
+    return { x0: x, y0: y, x1: x + width, y1: y + height };
+  }
   const left = scene.membranes.length || scene.regions.length ? AREA_ROOM : ROOM.x;
   const boxes = [
     ...scene.actors.filter(actor => !actor.ghost).flatMap(actor => [

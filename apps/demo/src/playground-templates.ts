@@ -12,7 +12,7 @@ export const PLAYGROUND_TEMPLATES: readonly PlaygroundTemplate[] = [
     title: 'Protein–DNA binding',
     archetype: 'DNA binding',
     description: 'A transcription factor binds a DNA promoter, becomes activated, and recruits a coactivator in 3 steps.',
-    source: `schemaVersion: 7
+    source: `schemaVersion: 8
 
 mechanism:
   id: protein-dna-binding
@@ -81,7 +81,7 @@ steps:
     title: 'Membrane → nucleus signalling',
     archetype: 'Cell signalling',
     description: 'An extracellular ligand activates a membrane receptor, phosphorylating a cytoplasmic effector that translocates to the nucleus.',
-    source: `schemaVersion: 7
+    source: `schemaVersion: 8
 
 mechanism:
   id: membrane-nucleus-signalling
@@ -171,7 +171,7 @@ steps:
     title: 'DNA break & repair',
     archetype: 'DNA repair',
     description: 'A single-strand DNA break recruits a damage sensor and DNA ligase, which seals the backbone.',
-    source: `schemaVersion: 7
+    source: `schemaVersion: 8
 
 mechanism:
   id: dna-break-repair
@@ -220,6 +220,14 @@ steps:
   - id: repair-recruitment
     title: Repair factor recruitment
     summary: The damage sensor recognises the break and recruits DNA ligase
+    focus:
+      target: dna.break-site
+      actors: [sensor, ligase]
+    annotations:
+      - id: ssb-callout
+        target: dna.break-site
+        text: Exposed 3′-OH / 5′-P break ends
+        emphasis: alert
     actions:
       - type: recruit
         actor: sensor
@@ -250,7 +258,7 @@ steps:
     title: 'Transcription / RNA pairing',
     archetype: 'Transcription',
     description: 'DNA unwinds into a bubble, a nascent RNA pairs via an alignment, extends along the template, and releases.',
-    source: `schemaVersion: 7
+    source: `schemaVersion: 8
 
 mechanism:
   id: transcription-rna-pairing

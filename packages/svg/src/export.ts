@@ -43,20 +43,31 @@ function calloutBox(markup: string, scene: SvgScene): [number, number, number, n
   const [x, y, width, height] = markup.match(/viewBox="([^"]+)"/)![1]!.split(' ').map(Number) as [number, number, number, number];
   let [x0, y0, x1, y1] = [x, y, x + width, y + height];
   const grow = (left: number, top: number, right: number, bottom: number) => { x0 = Math.min(x0, left); y0 = Math.min(y0, top); x1 = Math.max(x1, right); y1 = Math.max(y1, bottom); };
-  for (const actor of scene.actors) {
-    const markers = actorRepeatedMarker(actor);
-    if (markers) { const [l, t, r, b] = markers.bounds; grow(actor.x + l, actor.y + t, actor.x + r, actor.y + b); }
-  }
-  for (const label of markup.matchAll(/<g class="mm-label[^"]*"[^>]*style="transform:translate\(([-\d.]+)px,([-\d.]+)px\)[^"]*"[^>]*>(.*?)<\/g>/g)) {
-    const [dx, dy] = [Number(label[1]), Number(label[2])];
-    for (const rect of label[3]!.matchAll(/<rect class="mm-pill" x="([-\d.]+)" y="([-\d.]+)" width="([\d.]+)" height="([\d.]+)"/g)) {
-      const [rx, ry, rw, rh] = rect.slice(1, 5).map(Number) as [number, number, number, number];
-      grow(dx + rx, dy + ry, dx + rx + rw, dy + ry + rh);
+  if (scene.focusBox) {
+    // Keep the semantic focus crop intact; only expand for annotations whose anchor lies inside the focus frame.
+    for (const ann of scene.annotations ?? []) {
+      const inFrame = ann.anchor.x >= x && ann.anchor.x <= x + width && ann.anchor.y >= y && ann.anchor.y <= y + height;
+      if (inFrame) grow(ann.x - ann.width / 2, ann.y - ann.height / 2, ann.x + ann.width / 2, ann.y + ann.height / 2);
     }
-    for (const text of label[3]!.matchAll(/<text class="mm-callout" x="([-\d.]+)" y="([-\d.]+)"( text-anchor="end")?>([^<]*)<\/text>/g)) {
-      const [tx, ty] = [Number(text[1]), Number(text[2])];
-      const advance = text[4]!.length * TEXT_ADVANCE;
-      grow(dx + tx - (text[3] ? advance : 0), dy + ty - 13, dx + tx + (text[3] ? 0 : advance), dy + ty + 4);
+  } else {
+    for (const actor of scene.actors) {
+      const markers = actorRepeatedMarker(actor);
+      if (markers) { const [l, t, r, b] = markers.bounds; grow(actor.x + l, actor.y + t, actor.x + r, actor.y + b); }
+    }
+    for (const label of markup.matchAll(/<g class="mm-label[^"]*"[^>]*style="transform:translate\(([-\d.]+)px,([-\d.]+)px\)[^"]*"[^>]*>(.*?)<\/g>/g)) {
+      const [dx, dy] = [Number(label[1]), Number(label[2])];
+      for (const rect of label[3]!.matchAll(/<rect class="mm-pill" x="([-\d.]+)" y="([-\d.]+)" width="([\d.]+)" height="([\d.]+)"/g)) {
+        const [rx, ry, rw, rh] = rect.slice(1, 5).map(Number) as [number, number, number, number];
+        grow(dx + rx, dy + ry, dx + rx + rw, dy + ry + rh);
+      }
+      for (const text of label[3]!.matchAll(/<text class="mm-callout" x="([-\d.]+)" y="([-\d.]+)"( text-anchor="end")?>([^<]*)<\/text>/g)) {
+        const [tx, ty] = [Number(text[1]), Number(text[2])];
+        const advance = text[4]!.length * TEXT_ADVANCE;
+        grow(dx + tx - (text[3] ? advance : 0), dy + ty - 13, dx + tx + (text[3] ? 0 : advance), dy + ty + 4);
+      }
+    }
+    for (const ann of scene.annotations ?? []) {
+      grow(ann.x - ann.width / 2, ann.y - ann.height / 2, ann.x + ann.width / 2, ann.y + ann.height / 2);
     }
   }
   // Where a callout overflows, leave it a small margin; untouched sides keep the canvas edge.

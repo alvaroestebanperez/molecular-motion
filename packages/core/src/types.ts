@@ -123,6 +123,30 @@ export interface ReferenceDefinition {
   url?: string;
 }
 
+export type AnnotationEmphasis = 'note' | 'alert';
+
+/** Semantic camera focus for a step (RFC 0010): names biological entities, never pixels or camera coordinates. */
+export interface StepFocus {
+  /** Actor instances (or nucleic acids) to keep in frame. */
+  actors?: string[];
+  /** Focal actor instance or site (`actor` or `actor.site`). */
+  target?: string;
+  /** Optional interbase interval `[from, to]` on a nucleic acid named by `target`. */
+  span?: [number, number];
+}
+
+/** Scene-anchored annotation attached to a step (RFC 0010). */
+export interface StepAnnotation {
+  /** Optional stable key across steps, unique within a step. */
+  id?: string;
+  /** Actor instance or site (`actor` or `actor.site`) the annotation points to. */
+  target: string;
+  /** Human-readable annotation text. */
+  text: string;
+  /** Visual emphasis: `'note'` (default) or `'alert'`. */
+  emphasis?: AnnotationEmphasis;
+}
+
 export interface MechanismStep {
   id: string;
   title: string;
@@ -133,6 +157,10 @@ export interface MechanismStep {
   keyEvents?: string[];
   /** Ids from the mechanism's `references` list. */
   references?: string[];
+  /** Optional semantic camera focus for this step (RFC 0010). */
+  focus?: StepFocus;
+  /** Optional scene-anchored annotations for this step (RFC 0010). */
+  annotations?: StepAnnotation[];
   duration?: number;
   actions: ActionNode[];
 }

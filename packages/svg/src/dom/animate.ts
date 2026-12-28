@@ -115,3 +115,56 @@ export function animateGeometry(svg: Element, from: GeometryFrame, to: GeometryF
   handle = requestAnimationFrame(tick);
   return { frame: () => shown, cancel: () => cancelAnimationFrame(handle) };
 }
+
+// ---- Camera viewBox animation (ADR 0006 D4) ----
+
+export type ViewBox = readonly [x: number, y: number, width: number, height: number];
+
+const roundBox = (value: number) => Math.round(value * 10) / 10;
+
+export function parseViewBox(value: string | null | undefined): ViewBox | undefined {
+  if (!value) return undefined;
+  const parts = value.trim().split(/\s+/).map(Number);
+  if (parts.length !== 4 || !parts.every(Number.isFinite)) return undefined;
+  return [parts[0]!, parts[1]!, parts[2]!, parts[3]!];
+}
+
+export function formatViewBox(box: ViewBox): string {
+  return `${roundBox(box[0])} ${roundBox(box[1])} ${roundBox(box[2])} ${roundBox(box[3])}`;
+}
+
+export function interpolateViewBox(from: ViewBox, to: ViewBox, t: number): ViewBox {
+  return [
+    from[0] + (to[0] - from[0]) * t,
+    from[1] + (to[1] - from[1]) * t,
+    from[2] + (to[2] - from[2]) * t,
+    from[3] + (to[3] - from[3]) * t,
+  ];
+}
+
+export function viewBoxEqual(a: ViewBox, b: ViewBox): boolean {
+  return Math.abs(a[0] - b[0]) < 0.05 && Math.abs(a[1] - b[1]) < 0.05 && Math.abs(a[2] - b[2]) < 0.05 && Math.abs(a[3] - b[3]) < 0.05;
+}
+
+export interface ViewBoxAnimation {
+  /** The viewBox currently shown on screen: the origin of any interrupting transition. */
+  box(): ViewBox;
+  cancel(): void;
+}
+
+/** Smoothly interpolate an `<svg>` element's `viewBox` from `from` to `to` with `timing`. */
+export function animateViewBox(svg: Element, from: ViewBox, to: ViewBox, timing: Timing, onDone: () => void): ViewBoxAnimation {
+  let shown: ViewBox = from;
+  let handle = 0;
+  let start: number | undefined;
+  const tick = (now: number) => {
+    start ??= now;
+    const t = Math.min(1, (now - start) / timing.duration);
+    shown = t >= 1 ? to : interpolateViewBox(from, to, timing.ease(t));
+    svg.setAttribute('viewBox', formatViewBox(shown));
+    if (t < 1) handle = requestAnimationFrame(tick);
+    else onDone();
+  };
+  handle = requestAnimationFrame(tick);
+  return { box: () => shown, cancel: () => cancelAnimationFrame(handle) };
+}

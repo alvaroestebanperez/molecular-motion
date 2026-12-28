@@ -221,6 +221,29 @@ export function toJsonSchema(registry: ActionRegistry = builtinRegistry): JsonSc
           },
         },
       },
+      stepFocus: {
+        type: 'object',
+        additionalProperties: false,
+        description: 'Semantic camera focus for this step (RFC 0010): names biological entities, never pixels or camera coordinates.',
+        anyOf: [{ required: ['actors'] }, { required: ['target'] }],
+        properties: {
+          actors: { type: 'array', minItems: 1, uniqueItems: true, items: { $ref: '#/$defs/instance' }, description: 'Actor instances or nucleic acids to keep in frame.' },
+          target: { type: 'string', pattern: REFERENCE, description: 'Focal actor instance or site (actor or actor.site).' },
+          span: { $ref: '#/$defs/range', description: 'Optional interbase interval [from, to] on a nucleic acid named by target.' },
+        },
+      },
+      stepAnnotation: {
+        type: 'object',
+        required: ['target', 'text'],
+        additionalProperties: false,
+        description: 'Scene-anchored annotation attached to a step (RFC 0010).',
+        properties: {
+          id: { type: 'string', minLength: 1, description: 'Optional stable key across steps, unique within the step.' },
+          target: { type: 'string', pattern: REFERENCE, description: 'Actor instance or site (actor or actor.site) this annotation points to.' },
+          text: { type: 'string', minLength: 1, description: 'Human-readable annotation text.' },
+          emphasis: { enum: ['note', 'alert'], description: 'Visual emphasis: note (default) or alert.' },
+        },
+      },
       step: {
         type: 'object',
         required: ['id', 'title', 'actions'],
@@ -232,6 +255,8 @@ export function toJsonSchema(registry: ActionRegistry = builtinRegistry): JsonSc
           description: { type: 'string' },
           keyEvents: { type: 'array', items: { type: 'string', minLength: 1 } },
           references: { $ref: '#/$defs/referenceIds' },
+          focus: { $ref: '#/$defs/stepFocus' },
+          annotations: { type: 'array', items: { $ref: '#/$defs/stepAnnotation' } },
           duration: { type: 'number', minimum: 0 },
           actions: { type: 'array', items: { $ref: '#/$defs/node' } },
         },

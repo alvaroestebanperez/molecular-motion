@@ -133,6 +133,8 @@ export function validateMechanism(input: unknown, options: ValidateOptions = {})
       issues.push(`${path}.keyEvents must be an array of non-empty strings`);
     }
     checkReferenceIds(step.references, `${path}.references`);
+    if (step.focus !== undefined) validateStepFocus(step.focus, `${path}.focus`, refs, acids, issues);
+    if (step.annotations !== undefined) validateStepAnnotations(step.annotations, `${path}.annotations`, refs, issues);
     if (typeof step.id === 'string') {
       if (stepIds.has(step.id)) issues.push(`${path}.id duplicates "${step.id}"`);
       stepIds.add(step.id);
@@ -468,6 +470,83 @@ function validateReferences(references: unknown[], issues: string[]): Set<string
     if (!Object.keys(IDENTIFIERS).some(key => key in reference)) issues.push(`${path} needs at least one of: pmid, doi, reactome, url`);
   });
   return ids;
+}
+
+const ANNOTATION_EMPHASES = new Set(['note', 'alert']);
+
+function validateStepFocus(
+  focus: unknown,
+  path: string,
+  refs: References,
+  acids: Map<string, NucleicDescriptor>,
+  issues: string[],
+) {
+  if (!isObject(focus)) return issues.push(`${path} must be an object`);
+  for (const key of Object.keys(focus)) {
+    if (key !== 'actors' && key !== 'target' && key !== 'span') issues.push(`${path}.${key} is not supported`);
+  }
+  if (focus.actors === undefined && focus.target === undefined) {
+    issues.push(`${path} must specify at least one of: actors, target`);
+  }
+  if (focus.actors !== undefined) validateField(focus.actors, { kind: 'actors' }, `${path}.actors`, refs, issues);
+  if (focus.target !== undefined) validateField(focus.target, { kind: 'reference' }, `${path}.target`, refs, issues);
+  if (focus.span !== undefined) {
+    if (focus.target === undefined) {
+      issues.push(`${path}.span requires target to name a dna or rna actor`);
+      validateField(focus.span, { kind: 'interval' }, `${path}.span`, refs, issues);
+    } else if (typeof focus.target === 'string') {
+      if (focus.target.includes('.')) {
+        issues.push(`${path}.span is only allowed when target names a dna or rna actor, not a site`);
+        validateField(focus.span, { kind: 'interval' }, `${path}.span`, refs, issues);
+      } else {
+        const acid = acids.get(focus.target);
+        if (!acid) {
+          if (refs.actors.has(focus.target)) issues.push(`${path}.span is only allowed when target is a dna or rna actor`);
+          validateField(focus.span, { kind: 'interval' }, `${path}.span`, refs, issues);
+        } else {
+          const length = nucleicLength(acid);
+          const valid = Array.isArray(focus.span)
+            && focus.span.length === 2
+            && focus.span.every(item => Number.isInteger(item) && (item as number) >= 0 && (item as number) <= length)
+            && (focus.span[0] as number) < (focus.span[1] as number);
+          if (!valid) issues.push(`${path}.span must be [from, to] with 0 ≤ from < to ≤ ${length} on "${focus.target}"`);
+        }
+      }
+    } else {
+      validateField(focus.span, { kind: 'interval' }, `${path}.span`, refs, issues);
+    }
+  }
+}
+
+function validateStepAnnotations(
+  annotations: unknown,
+  path: string,
+  refs: References,
+  issues: string[],
+) {
+  if (!Array.isArray(annotations)) return issues.push(`${path} must be an array`);
+  const ids = new Set<string>();
+  annotations.forEach((item, index) => {
+    const at = `${path}[${index}]`;
+    if (!isObject(item)) return issues.push(`${at} must be an object`);
+    for (const key of Object.keys(item)) {
+      if (key !== 'id' && key !== 'target' && key !== 'text' && key !== 'emphasis') {
+        issues.push(`${at}.${key} is not supported`);
+      }
+    }
+    if (item.id !== undefined) {
+      requiredString(item.id, `${at}.id`, issues);
+      if (typeof item.id === 'string' && item.id.trim()) {
+        if (ids.has(item.id)) issues.push(`${path} duplicates annotation id "${item.id}"`);
+        else ids.add(item.id);
+      }
+    }
+    validateField(item.target, { kind: 'reference', required: true }, `${at}.target`, refs, issues);
+    requiredString(item.text, `${at}.text`, issues);
+    if (item.emphasis !== undefined && !ANNOTATION_EMPHASES.has(item.emphasis as string)) {
+      issues.push(`${at}.emphasis must be one of: note, alert`);
+    }
+  });
 }
 
 function isPoint(value: unknown) {

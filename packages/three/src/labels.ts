@@ -14,7 +14,7 @@ interface Fixed { element: HTMLElement; anchor: THREE.Vector3; align: 'start' | 
 interface Size { w: number; h: number }
 /** Text the solver places beside its body, usually with an arrow. Offsets are from the body's anchor, so labels travel with it. */
 interface PlacedCallout {
-  key: string; element: HTMLElement; source: Source[]; pill: boolean; plain: boolean; size: Size;
+  key: string; element: HTMLElement; source: Source[]; pill: boolean; bowed: boolean; plain: boolean; size: Size;
   offset: P2; goal: P2; before?: P2; target: number; tip?: P2; paths?: Record<'halo' | 'line' | 'head', SVGPathElement>;
 }
 
@@ -51,10 +51,22 @@ export class LabelLayer {
     this.drawEnds(scene);
     this.strands.push(...scene.membranes.flatMap(membrane => Array.from({ length: Math.ceil(scene.width / 14) }, (_, i) => [-12, 0, 12].map(dy => at(i * 14, membrane.y + dy))).flat()));
 
-    const add = (key: string, kind: 'pill' | 'alert' | 'chain', text: string, source: Source[], options: { color?: string; plain?: boolean } = {}) => {
-      const plain = options.plain ?? false; const element = this.tag(plain ? [kind, 'ghost'] : [kind], text); if (options.color) element.style.setProperty('--actor', options.color);
+    const add = (
+      key: string,
+      kind: 'pill' | 'alert' | 'chain' | 'annotation-note' | 'annotation-alert',
+      text: string,
+      source: Source[],
+      options: { color?: string; plain?: boolean; dataTarget?: string } = {},
+    ) => {
+      const plain = options.plain ?? false;
+      const isAnnotation = kind === 'annotation-note' || kind === 'annotation-alert';
+      const classes = isAnnotation ? ['annotation', kind] : plain ? [kind, 'ghost'] : [kind];
+      const element = this.tag(classes, text);
+      if (options.color) element.style.setProperty('--actor', options.color);
+      if (options.dataTarget) element.dataset.target = options.dataTarget;
+      if (isAnnotation) element.dataset.annotation = key.replace(/^annotation:/, '');
       this.callouts.push({
-        key, element, source, plain, pill: kind === 'pill', size: { w: 0, h: 0 }, offset: { x: 0, y: 0 }, goal: { x: 0, y: 0 }, target: -1, before: before.get(key),
+        key, element, source, plain, pill: kind === 'pill', bowed: kind === 'pill' || isAnnotation, size: { w: 0, h: 0 }, offset: { x: 0, y: 0 }, goal: { x: 0, y: 0 }, target: -1, before: before.get(key),
         ...(!plain && { paths: { halo: this.path('mm-three__halo'), line: this.path(`mm-three__line mm-three__line--${kind}`), head: this.path(`mm-three__head mm-three__head--${kind}`) } }),
       });
     };
@@ -69,6 +81,26 @@ export class LabelLayer {
         add(`actor:${actor.id}`, 'pill', calloutText(actor), members.map(item => ({ id: item.id, owner: item.actor, discs: this.discsOfBody(item) })), { color: actor.color, plain: actor.ghost });
       }
       if (actor.chain && !actor.ghost) add(`chain:${actor.id}`, 'chain', actor.chain.label, [{ id: actor.id, owner: `${actor.actor}:chain`, discs: chainDiscs(actor) }]);
+    }
+    for (const annotation of scene.annotations ?? []) {
+      const [actorId, siteId] = annotation.target.split('.');
+      const actor = scene.actors.find(item => item.id === actorId);
+      const source: Source[] = actor
+        ? [{
+            id: actor.id,
+            owner: actor.actor,
+            discs: siteId
+              ? [{ x: annotation.anchor.x - actor.x, y: -(annotation.anchor.y - actor.y), z: 0, r: 8 }]
+              : this.discsOfBody(actor),
+          }]
+        : [{ owner: `annotation:${annotation.key}`, discs: [{ x: annotation.anchor.x, y: -annotation.anchor.y, z: 0, r: 9 }] }];
+      add(
+        `annotation:${annotation.key}`,
+        annotation.emphasis === 'alert' ? 'annotation-alert' : 'annotation-note',
+        annotation.text,
+        source,
+        { dataTarget: annotation.target },
+      );
     }
     this.applySelected();
     this.measure();
@@ -136,7 +168,7 @@ export class LabelLayer {
 
   /** The figure changed size, and with it perhaps the size of the text. */
   resize(width: number, height: number) { this.width = width; this.height = height; this.measure(); }
-  private measure() { for (const { element, size } of [...this.fixed, ...this.callouts]) { size.w = element.offsetWidth; size.h = element.offsetHeight; } for (const item of this.callouts) if (!item.pill) item.size.w += 8; }
+  private measure() { for (const { element, size } of [...this.fixed, ...this.callouts]) { size.w = element.offsetWidth; size.h = element.offsetHeight; } for (const item of this.callouts) if (!item.bowed) item.size.w += 8; }
 
   private screen(camera: THREE.Camera) {
     const v = new THREE.Vector3();
@@ -201,7 +233,7 @@ export class LabelLayer {
       item.element.style.transform = `translate(${box.x.toFixed(1)}px,${box.y.toFixed(1)}px) translate(-50%,-50%)`;
       if (!item.paths) continue;
       const discs = this.discsOf(item.source, camera, false); item.target = aim(box, discs, item.target);
-      const target = discs[item.target]; const drawn = target && arrow(box, target, item.pill); item.tip = drawn?.tip;
+      const target = discs[item.target]; const drawn = target && arrow(box, target, item.bowed); item.tip = drawn?.tip;
       for (const name of ['halo', 'line'] as const) item.paths[name].setAttribute('d', drawn?.line ?? '');
       item.paths.head.setAttribute('d', drawn?.head ?? '');
     }

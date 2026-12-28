@@ -6,6 +6,8 @@
 export { patchSvg } from './dom/patch';
 export { actorAt, createFigure } from './dom/figure';
 export type { Figure } from './dom/figure';
+export { animateViewBox, formatViewBox, interpolateViewBox, parseViewBox } from './dom/animate';
+export type { ViewBox, ViewBoxAnimation } from './dom/animate';
 export { canvasFor, textScaleFor } from './dom/canvas';
 export { firstAppearances, prefersReducedMotion, STEP_DURATION, stepIndexOf, stepTime, upcomingActors } from './dom/playback';
 export { ICON_PATHS } from './dom/icons';
