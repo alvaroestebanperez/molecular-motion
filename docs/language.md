@@ -7,7 +7,7 @@ The design decisions behind the language are in the [RFCs](rfcs/); this page say
 ## A complete document
 
 ```yaml
-schemaVersion: 7
+schemaVersion: 8
 mechanism:
   id: nick-repair
   name: Repair of a nick
@@ -39,20 +39,20 @@ A document is validated when it is parsed, and compiled once: every step is fold
 
 ## Editor support
 
-The JSON Schema of the language is published at `https://molecular-motion.alvaroesteban.dev/schema/v7.json`, and is also in the core package as `schema.json`. An editor with a YAML language server completes and checks a document that names it in its first line:
+The JSON Schema of the language is published at `https://molecular-motion.alvaroesteban.dev/schema/v8.json`, and is also in the core package as `schema.json`. An editor with a YAML language server completes and checks a document that names it in its first line:
 
 ```yaml
-# yaml-language-server: $schema=https://molecular-motion.alvaroesteban.dev/schema/v7.json
-schemaVersion: 7
+# yaml-language-server: $schema=https://molecular-motion.alvaroesteban.dev/schema/v8.json
+schemaVersion: 8
 ```
 
-The schema of each earlier version is at the same address with its number, `v1.json` to `v6.json`.
+The schema of each earlier version is at the same address with its number, `v1.json` to `v7.json`.
 
 ## Top level
 
 | Field | Required | What it is |
 |---|---|---|
-| `schemaVersion` | yes | `7`. Documents written for versions 1 to 6 are accepted and migrated automatically. |
+| `schemaVersion` | yes | `8`. Documents written for versions 1 to 7 are accepted and migrated automatically. |
 | `mechanism` | yes | `id`, `name`, and optionally `description` and `references` (ids from the list below). |
 | `actors` | yes | The molecules that take part. At least one. |
 | `steps` | yes | What happens, in order. At least one. |
@@ -219,6 +219,20 @@ After it, nucleotide 21 of the `top` strand of `chromosome` is bonded to nucleot
 - **No action crosses a join.** `resect` and `extend` stop there. To resect on, cut the bond at the join and resect from the site that names it; to extend on, name a site of the molecule the gap is in. `excise-interval` is refused over or beside a join, and `degrade` of a joined molecule is refused. `translocate` moves only the molecule it names.
 
 A point site at a join names the bond of the nucleotide before its coordinate on its own molecule, so `cleave` and `ligate` there act on that bond. A document cannot begin with a join.
+
+### Asymmetric joins and flaps
+
+For a single directed covalent bond without a reciprocal partner—such as extending a 3′-flap from a nick in prime editing, asymmetric junction resolution, or ligating a terminal end to an internal 5′ end—use `join-strands`:
+
+```yaml
+- { type: join-strands, from: dna.nick, to: flap.start }
+- { type: join-strands, from: flap.end, to: dna.flap-end }
+- { type: join-strands, from: dna.nick, to: flap.start, remove: true }
+```
+
+- **Directed 5′→3′:** `from` donates its 5′-side nucleotide's 3′ end (`top: at − 1`, `bottom: at`) and `to` donates its 3′-side nucleotide's 5′ end (`top: at`, `bottom: at − 1`), on two different molecules in the same strand polarity.
+- **No alignment or reciprocal partner required:** terminal sites (`at: 0` or `at: length`) are valid whenever their participating nucleotide exists.
+- **Exposed flaps:** any unbonded nucleotide left on the other side of `from` or `to` becomes a free 5′ or 3′ end. `resect` can remove an exposed 5′-flap at `from` without breaking the intact join. Pass `remove: true` to delete a directed join.
 
 ## Steps
 

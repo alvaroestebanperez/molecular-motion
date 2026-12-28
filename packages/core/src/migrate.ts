@@ -2,6 +2,8 @@ const isObject = (value: unknown): value is Record<string, unknown> => typeof va
 const BREAKS = new Set(['single-strand-break', 'double-strand-break']);
 /** v2 layout keywords as v3 coordinates on the implicit 100-unit molecule (RFC 0004 §3). */
 const KEYWORD_COORDINATES: Record<string, number> = { start: 28, center: 50, end: 72 };
+/** Latest schema version emitted by `validateMechanism`, `toJsonSchema` and the migration pipeline. */
+export const CURRENT_SCHEMA_VERSION = 8 as const;
 
 /**
  * Convert a schemaVersion 1 document to schemaVersion 2. Best effort on malformed input:
@@ -79,6 +81,15 @@ export function migrateV5(document: unknown): unknown {
 export function migrateV6(document: unknown): unknown {
   if (!isObject(document) || document.schemaVersion !== 6) return document;
   return { ...document, schemaVersion: 7 };
+}
+
+/**
+ * Convert a schemaVersion 7 document to schemaVersion 8 (RFC 0009). Asymmetric joins (`join-strands`)
+ * are new and optional, so only the version moves. Best effort on malformed input.
+ */
+export function migrateV7(document: unknown): unknown {
+  if (!isObject(document) || document.schemaVersion !== 7) return document;
+  return { ...document, schemaVersion: 8 };
 }
 
 /**

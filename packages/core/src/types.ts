@@ -138,7 +138,7 @@ export interface MechanismStep {
 }
 
 export interface MechanismDefinition {
-  schemaVersion: 7;
+  schemaVersion: 8;
   mechanism: { id: string; name: string; description?: string; references?: string[] };
   references: ReferenceDefinition[];
   compartments: CompartmentDefinition[];

@@ -1,0 +1,238 @@
+# @author Álvaro Esteban Pérez
+# @category Gene editing
+# @poster reverse-transcription
+schemaVersion: 8
+
+mechanism:
+  id: prime-editing
+  name: CRISPR prime editing
+  description: >
+    Cas9(H840A) nickase fused to an engineered reverse transcriptase (PE2) is guided by a prime
+    editing guide RNA (pegRNA) to nick the non-target DNA strand and synthesize an edited 3′-flap
+    directly from the pegRNA reverse transcriptase template. Flap equilibration, 5′-flap cleavage
+    by FEN1, and ligation by DNA ligase I install the edit without a double-strand break or donor
+    DNA template. Schematic: the pegRNA scaffold and 3′ extension are scaled for readability and
+    subsequent mismatch repair of the opposite strand is omitted.
+  references: [anzalone-2019, chen-liu-2023]
+
+compartments: [nucleus]
+
+actors:
+  - id: dna
+    type: dna
+    label: Target DNA
+    description: Genomic target duplex. The top (non-target) strand carries the PAM and receives the nick and edited 3′-flap; the bottom strand pairs with the pegRNA spacer and later with the edited flap.
+    compartment: nucleus
+    nucleic: { length: 80 }
+    position: { x: 480, y: 215 }
+    sites:
+      - { id: protospacer, span: [14, 34], label: Protospacer (20 bp) }
+      - { id: pam, span: [34, 37], strand: top, label: PAM (5′-NGG-3′) }
+      - { id: target, span: [14, 37], label: Protospacer and PAM }
+      - { id: nick, at: 31, strand: top, label: Nick site (3 bp upstream of PAM) }
+      - { id: flap-end, at: 49, strand: top, label: Downstream ligation junction }
+  - id: flap
+    type: dna
+    label: Edited 3′-flap
+    description: Newly reverse-transcribed DNA 3′-flap encoding the desired edit, covalently joined to the nicked top strand at coordinate 31.
+    color: "#d97706"
+    compartment: nucleus
+    nucleic: { length: 18, form: single }
+    position: { x: 480, y: 355 }
+    sites:
+      - { id: start, at: 0, strand: top, label: 5′ flap attachment }
+      - { id: seed, span: [0, 2], strand: top, label: Initialized 3′-flap seed }
+      - { id: primer, at: 2, strand: top, label: Extending 3′ end }
+      - { id: end, at: 18, strand: top, label: Completed 3′ end }
+      - { id: body, span: [0, 18], strand: top, label: Edited 3′-flap }
+    initial:
+      visible: false
+      nucleic:
+        missing: [{ strand: top, from: 2, to: 18 }]
+  - id: pegrna
+    type: rna
+    label: pegRNA
+    description: Prime editing guide RNA combining a 20-nt targeting spacer, Cas9 scaffold, and 3′ extension containing the primer binding site (PBS) and reverse transcriptase template (RTT).
+    color: "#2a9d8f"
+    compartment: nucleus
+    nucleic: { length: 60 }
+    position: { x: 480, y: 485 }
+    sites:
+      - { id: spacer, span: [0, 20], label: Spacer (20 nt) }
+      - { id: scaffold, span: [20, 42], label: Scaffold }
+      - { id: rtt, span: [42, 60], label: RT template and PBS }
+    initial: { visible: false }
+  - id: pe2
+    type: complex
+    label: nCas9–RT (PE2)
+    description: S. pyogenes Cas9(H840A) nickase fused to an engineered M-MLV reverse transcriptase.
+    color: "#8b78d0"
+    compartment: nucleus
+    initial: { activity: inactive }
+  - id: fen1
+    type: protein
+    label: FEN1
+    description: Flap endonuclease 1, which cleaves the displaced unedited 5′-flap during flap resolution.
+    color: "#e0607a"
+    compartment: nucleus
+  - id: lig1
+    type: protein
+    label: DNA ligase I
+    description: Seals the remaining single-strand nick to covalently integrate the edited strand.
+    color: "#5aa9a0"
+    compartment: nucleus
+
+alignments:
+  - id: spacer
+    a: { acid: pegrna, span: [0, 20] }
+    b: { acid: dna, span: [14, 34] }
+  - id: rt-template
+    a: { acid: flap, span: [0, 18] }
+    b: { acid: pegrna, span: [42, 60] }
+    orientation: opposite
+  - id: edit-anneal
+    a: { acid: flap, span: [0, 18] }
+    b: { acid: dna, span: [31, 49] }
+
+steps:
+  - id: intact
+    title: Intact target DNA
+    summary: A 20-bp protospacer upstream of an NGG PAM
+    description: >
+      The genomic target duplex contains a 20-bp protospacer followed by a 5′-NGG-3′ PAM on the
+      non-target (top) strand. Prime editing installs edits without making a double-strand break.
+    keyEvents:
+      - Both strands of the target duplex are intact
+      - The non-target strand carries the PAM
+    references: [anzalone-2019]
+    actions: []
+
+  - id: loading
+    title: PE2 loads the pegRNA
+    summary: The nCas9–RT fusion binds the pegRNA scaffold
+    description: >
+      Cas9(H840A) fused to reverse transcriptase (PE2) binds the scaffold of the prime editing
+      guide RNA, exposing both the 5′ targeting spacer and the 3′ PBS/RTT extension.
+    keyEvents:
+      - PE2 and pegRNA form a ribonucleoprotein complex
+      - The 3′ pegRNA extension carries the edit template
+    references: [anzalone-2019, chen-liu-2023]
+    actions:
+      - { type: show, actor: pegrna }
+      - { type: bind, actor: pe2, target: pegrna.scaffold }
+
+  - id: r-loop
+    title: PAM recognition and R-loop formation
+    summary: PE2 unwinds the protospacer and pairs the pegRNA spacer
+    description: >
+      After recognizing the PAM, PE2 unwinds the 20-bp protospacer and pairs the pegRNA spacer
+      with the target (bottom) strand, displacing the non-target (top) strand into an R-loop.
+    keyEvents:
+      - PE2 occupies the protospacer and PAM while holding the pegRNA scaffold
+      - The pegRNA spacer forms an RNA–DNA hybrid with the target strand
+      - The non-target strand is displaced and positioned in the RuvC active site
+    references: [anzalone-2019]
+    actions:
+      - { type: occupy, actor: pe2, target: dna.target, strand: both }
+      - { type: unbind, actor: pe2, target: pegrna }
+      - { type: occupy, actor: pe2, target: pegrna.scaffold }
+      - { type: unwind, target: dna.protospacer, by: pe2 }
+      - { type: pair, target: pegrna.spacer, with: dna }
+      - { type: activate, actor: pe2, by: dna }
+
+  - id: nicking
+    title: Non-target strand nicking
+    summary: H840A nickase cuts only the non-target strand
+    description: >
+      Because the HNH domain is inactivated by the H840A mutation, PE2 cuts only the displaced
+      non-target strand through its RuvC domain, three base pairs upstream of the PAM, exposing a
+      free 3′-hydroxyl end.
+    keyEvents:
+      - RuvC nicks the top strand at coordinate 31
+      - The target bottom strand remains unbroken
+    references: [anzalone-2019]
+    actions:
+      - { type: cleave, target: dna.nick, lesion: nick, by: pe2 }
+
+  - id: reverse-transcription
+    title: Reverse transcription of the edited 3′-flap
+    summary: RT extends the nicked 3′ end along the pegRNA template
+    description: >
+      The nicked 3′ end hybridizes to the primer binding site (PBS) of the pegRNA 3′ extension,
+      priming reverse transcription across the RT template. An asymmetric covalent join connects
+      target DNA coordinate 31 directly into the growing edited 3′-flap, leaving the original
+      downstream top strand with an exposed 5′ end.
+    keyEvents:
+      - The nicked 3′ end is covalently extended into the edited 3′-flap
+      - Reverse transcriptase copies 18 nucleotides from the pegRNA RTT
+      - The unedited downstream top strand remains as a competing 5′-flap
+    references: [anzalone-2019, chen-liu-2023]
+    actions:
+      - { type: show, actor: flap }
+      - { type: join-strands, from: dna.nick, to: flap.start, by: pe2 }
+      - { type: pair, target: flap.seed, with: pegrna }
+      - { type: extend, target: flap.primer, length: 16, by: pe2 }
+
+  - id: release
+    title: PE2 and pegRNA dissociation
+    summary: The editing complex departs, leaving competing 3′ and 5′ flaps
+    description: >
+      After reverse transcription completes, PE2 and the pegRNA dissociate and the protospacer
+      re-anneals, leaving an equilibrated branched intermediate with the newly synthesized edited
+      3′-flap adjacent to the original unedited 5′-flap.
+    keyEvents:
+      - pegRNA unpairs from both the target strand and the edited 3′-flap
+      - PE2 and pegRNA depart
+      - The edited 3′-flap and unedited 5′-flap compete for the target bottom strand
+    references: [anzalone-2019, chen-liu-2023]
+    actions:
+      - { type: unpair, target: pegrna }
+      - { type: anneal, target: dna.protospacer }
+      - { type: vacate, actor: pe2, target: dna }
+      - { type: vacate, actor: pe2, target: pegrna }
+      - { type: hide, actor: pe2 }
+      - { type: hide, actor: pegrna }
+
+  - id: flap-cleavage
+    title: 5′-flap cleavage and 3′-flap annealing
+    summary: FEN1 excises the unedited 5′-flap as the edited 3′-flap anneals
+    description: >
+      Cellular flap endonuclease FEN1 preferentially cleaves the displaced 5′-flap, removing the
+      unedited stretch from the top strand and allowing the edited 3′-flap to anneal stably onto
+      the complementary target bottom strand.
+    keyEvents:
+      - FEN1 removes the 18-nt unedited 5′-flap starting from the exposed 5′ end at coordinate 31
+      - The edited 3′-flap base-pairs with the target bottom strand across 31–49
+    references: [anzalone-2019, chen-liu-2023]
+    actions:
+      - { type: recruit, actor: fen1, target: dna.nick }
+      - { type: resect, target: dna.nick, length: 18, by: fen1 }
+      - { type: pair, target: flap.body, with: dna }
+
+  - id: ligation
+    title: Ligation integrates the edited strand
+    summary: DNA ligase I seals the 3′ end of the flap to the downstream top strand
+    description: >
+      DNA ligase I seals the remaining nick between the 3′ end of the edited flap and the 5′ end
+      of the downstream top strand at coordinate 49, creating a continuous covalently edited top
+      strand ready for cellular heteroduplex resolution.
+    keyEvents:
+      - FEN1 departs and DNA ligase I binds the downstream nick
+      - A second asymmetric join seals the 3′ end of the edited flap into the target top strand
+      - The edited sequence is now covalently integrated into one continuous duplex
+    references: [anzalone-2019, chen-liu-2023]
+    actions:
+      - { type: unbind, actor: fen1, target: dna }
+      - { type: hide, actor: fen1 }
+      - { type: recruit, actor: lig1, target: dna.flap-end }
+      - { type: join-strands, from: flap.end, to: dna.flap-end, by: lig1 }
+
+references:
+  - id: anzalone-2019
+    citation: Anzalone et al. (2019) Nature
+    pmid: "31634902"
+    doi: 10.1038/s41586-019-1711-4
+  - id: chen-liu-2023
+    citation: Chen & Liu (2023) Nat Rev Genet
+    pmid: "36344749"
+    doi: 10.1038/s41576-022-00541-1

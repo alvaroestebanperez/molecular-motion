@@ -43,8 +43,8 @@ describe('entries of @molecular-motion/core', () => {
 
   it('the main entry does not export parseMechanism, and still validates and compiles a parsed document', () => {
     expect(core).not.toHaveProperty('parseMechanism');
-    const document = { schemaVersion: 7, mechanism: { id: 'x', name: 'X' }, actors: [{ id: 'a', type: 'protein' }], steps: [{ id: 's', title: 'S', actions: [{ type: 'show', actor: 'a' }] }] };
-    expect(core.validateMechanism(document).schemaVersion).toBe(7);
+    const document = { schemaVersion: 8, mechanism: { id: 'x', name: 'X' }, actors: [{ id: 'a', type: 'protein' }], steps: [{ id: 's', title: 'S', actions: [{ type: 'show', actor: 'a' }] }] };
+    expect(core.validateMechanism(document).schemaVersion).toBe(8);
     expect(core.compileMechanism(document).length).toBe(1);
   });
 

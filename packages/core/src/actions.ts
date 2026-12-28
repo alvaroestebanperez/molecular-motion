@@ -4,7 +4,7 @@ import {
 import { coveredIntervals, defaultStrand, occupantForm, placeOccupancy, requireOccupantsFit } from './occupancy';
 import { addPairing, alignedSpan, alignmentRelates, brokenPairings, pairingConflicts, partnerOf, removePairings } from './pairings';
 import { actorIdOf, instanceDefinition } from './instances';
-import { bondFrom, bondInto, fivePrimeSide, joinedAcross, joinedBoundaries, joinedTo, joinsAt, nucleotidePresent, toggleJoins } from './joins';
+import { addJoin, bondFrom, bondInto, fivePrimeSide, hasReciprocalJoin, joinArriving, joinedAcross, joinedBoundaries, joinedTo, joinLeaving, joinsAt, nucleotidePresent, removeJoin, threePrimeSide, toggleJoins } from './joins';
 import { addInterval, intervalAt, normalizeIntervals, overlapsInterval, subtractInterval, type Interval } from './intervals';
 import {
   excisedOf, extantIntervals, extantLength, extantRun, insideExcised, isNucleicActor, junctionAt, lesionStrands, nucleicForm, nucleicLength, otherStrand,
@@ -380,12 +380,17 @@ export const ligate = definePrimitive<LigateAction>({
     if (located?.site.at !== undefined) {
       const state = readNucleicState(ctx.actor(located.acid.id));
       for (const strand of lesionStrands(located.acid, located.site, site.lesion)) {
+        const point: StrandPoint = { acid: located.acid.id, strand, at: located.site.at };
+        // At an asymmetric join the opposite side of this boundary may already be bonded elsewhere (RFC 0009):
+        // there is then no partner end across the boundary to seal to.
+        const partnerBoundary = strand === 'top' ? bondFrom(_state, point) : bondInto(_state, point);
+        if (!partnerBoundary) ctx.fail(`no partner end to ligate on the ${strand} strand at "${action.target}": the opposite side is joined to another molecule`);
         // Partial synthesis moves the gap away from the break, so look past the nascent stretch on either side.
         const nascent = strandIntervals(state.nascent, strand);
         const left = runEdge(nascent, state.excised, located.site.at, 'left');
         // At a join the site names a bond with another molecule (RFC 0008 §6.1): the nucleotide before its
         // coordinate is its own, and the end it is sealed to lies past the boundary the join reaches there.
-        const across = joinedAcross(_state, { acid: located.acid.id, strand, at: located.site.at });
+        const across = joinedAcross(_state, point);
         const far = across ? readNucleicState(ctx.actor(across.acid)) : state;
         const right = runEdge(strandIntervals(far.nascent, strand), far.excised, across?.at ?? located.site.at, 'right');
         if (missingOn(state, strand).some(gap => gap.to === left) || missingOn(far, strand).some(gap => gap.from === right)) {
@@ -503,9 +508,19 @@ export const resect = definePrimitive<ResectAction>({
   apply(_state, action, ctx) {
     requireExtantSite(ctx, action.target);
     const lesion = ctx.site(action.target).lesion;
-    if (!lesion || !BREAKS.includes(lesion)) ctx.fail(`no strand break to resect at "${action.target}"`);
     const { acid, site, actor } = strandTarget(action.target, ctx);
     const at = site.at!;
+    const hasBreak = Boolean(lesion && BREAKS.includes(lesion));
+    // Without a break lesion, an asymmetric `from`-join at this boundary still leaves a free 5′ end on
+    // the site's own molecule (a displaced 5′-flap, RFC 0009 §5), which resection can remove without
+    // severing the intact join.
+    const candidateStrands: readonly StrandId[] = site.strand === 'top' || site.strand === 'bottom'
+      ? [site.strand] : nucleicForm(acid) === 'single' ? ['top'] : ['top', 'bottom'];
+    const flapStrands = hasBreak ? [] : candidateStrands.filter(strand => {
+      const point: StrandPoint = { acid: actor.id, strand, at };
+      return Boolean(joinLeaving(_state, point)) && !joinArriving(_state, point);
+    });
+    if (!hasBreak && !flapStrands.length) ctx.fail(`no strand break to resect at "${action.target}"`);
     // The break is of one bond per strand: the one the site names (RFC 0008 §6.1). Resection starts at the
     // 5′ end that cut left, the bond's destination, and removes nucleotides of the molecule that end is in.
     // That is the site's own molecule unless a join put the end on another (§6.2).
@@ -517,11 +532,12 @@ export const resect = definePrimitive<ResectAction>({
       }
       return working.get(id)!;
     };
-    for (const strand of lesionStrands(acid, site, lesion)) {
-      // The bond's `to` boundary. On bottom the site's own boundary is it: the nucleotide before the
-      // coordinate is the destination. On top it is where the bond leaving the site's boundary arrives.
+    const strands = hasBreak ? lesionStrands(acid, site, lesion!) : flapStrands;
+    for (const strand of strands) {
+      // The bond's `to` boundary. For an unbonded 5′-flap, or on bottom, the site's own boundary is it.
+      // On top with a break, it is where the bond leaving the site's boundary arrives.
       const lower = junctionAt(on(actor.id).state.excised, at).lower;
-      const origin: StrandPoint = strand === 'bottom' ? { acid: actor.id, strand, at }
+      const origin: StrandPoint = !hasBreak || strand === 'bottom' ? { acid: actor.id, strand, at }
         : bondFrom(_state, { acid: actor.id, strand, at: lower }) ?? ctx.fail(`no 5′ end to resect on the ${strand} strand at "${action.target}"`);
       const { state, length } = on(origin.acid);
       // Earlier resection has already moved the end away from the break, so continue from where it is now.
@@ -985,8 +1001,10 @@ export const reconnectStrands = definePrimitive<ReconnectStrandsAction>({
     if (opposite.every(item => item.orientation === 'opposite')) {
       ctx.fail(`"${action.target}" and "${action.with}" are opposite each other only under alignment "${opposite[0]!.id}", which is mirrored (orientation: opposite): reconnection across a mirrored alignment is not supported`);
     }
-    // X3: a boundary leaves from at most one join and is reached by at most one. The same pair again is the undo (D5).
-    const reciprocal = (item: { from: StrandPoint; to: StrandPoint }) => [item.from, item.to].every(point => points.some(own => own.acid === point.acid && own.at === point.at));
+    // X3: a boundary leaves from at most one join and is reached by at most one. The same reciprocal pair again is the undo (D5).
+    const isFullReciprocal = hasReciprocalJoin(state, points[0], points[1]);
+    const reciprocal = (item: { from: StrandPoint; to: StrandPoint }) => isFullReciprocal
+      && [item.from, item.to].every(point => points.some(own => own.acid === point.acid && own.at === point.at));
     points.forEach((point, index) => {
       const other = joinsAt(state, point).find(item => !reciprocal(item));
       if (!other) return;
@@ -1014,6 +1032,106 @@ export const reconnectStrands = definePrimitive<ReconnectStrandsAction>({
     }
     // Pairing, occupancy, sites and strand ranges are untouched (X1, X7): material identity is what they address.
     toggleJoins(state, points[0], points[1]);
+  },
+});
+
+// ---- Asymmetric directed covalent joins and flaps (RFC 0009): one directed bond { from, to } ----
+
+interface JoinStrandsAction extends ActionSpec { from: string; to: string; strand?: StrandId; remove?: boolean }
+export const joinStrands = definePrimitive<JoinStrandsAction>({
+  type: 'join-strands',
+  description: 'Create or remove a single directed 5′→3′ covalent bond between two nucleic-acid boundaries on the same strand polarity, without requiring a reciprocal join. Models 3′-flaps, 5′-flaps, asymmetric resolution and end-to-end ligation.',
+  fields: {
+    from: field.site({ required: true, description: 'Point site (at) whose 5′-side nucleotide donates its 3′ end (top: at − 1; bottom: at).' }),
+    to: field.site({ required: true, description: 'Point site (at) whose 3′-side nucleotide donates its 5′ end (top: at; bottom: at − 1).' }),
+    strand: field.enum(['top', 'bottom'], { description: 'Strand to join, the same on both molecules. Needed when a site is on both strands or names none.' }),
+    remove: field.boolean({ description: 'Remove an existing directed join between from and to instead of creating one.' }),
+  },
+  presentation: { verb: 'joins' },
+  validate(action, ctx) {
+    const ends = [action.from, action.to].map(reference => ({ reference, located: locate(reference, ctx.definition) }));
+    if (ends.some(end => !end.located)) return;
+    for (const { reference, located } of ends) {
+      if (!isNucleicActor(located!.acid) || located!.site.at === undefined) {
+        return ctx.issue(`"${reference}" is not a point site of a nucleic acid: join-strands needs a site with a point coordinate (at) on each molecule`);
+      }
+    }
+    const [a, b] = ends.map(end => end.located!) as [NonNullable<ReturnType<typeof locate>>, NonNullable<ReturnType<typeof locate>>];
+    if (a.acid.id === b.acid.id) return ctx.issue(`"${action.from}" and "${action.to}" are on the same molecule: join-strands connects two molecules; a deletion is excise-interval`);
+    const strands = ends.map(end => definiteStrand(end.located!.acid, end.located!.site));
+    if (action.strand) {
+      ends.forEach(({ reference, located }, index) => {
+        if (nucleicForm(located!.acid) === 'single' && action.strand === 'bottom') ctx.issue(`"${located!.acid.id}" is single-stranded and has no bottom strand`);
+        else if (strands[index] && strands[index] !== action.strand) ctx.issue(`site "${reference}" is on the ${strands[index]} strand, not the ${action.strand} strand`);
+      });
+    } else {
+      const unnamed = ends.find((_, index) => !strands[index]);
+      if (unnamed) ctx.issue(`name the strand: one strand is joined at a time, and site "${unnamed.reference}" ${unnamed.located!.site.strand === 'both' ? 'is on both' : 'names none'}; set strand`);
+      else if (strands[0] !== strands[1]) ctx.issue(`"${action.from}" is on the ${strands[0]} strand and "${action.to}" on the ${strands[1]} strand: a join connects strands of the same name`);
+    }
+  },
+  apply(state, action, ctx) {
+    const ends = [action.from, action.to].map(reference => ({ reference, ...strandTarget(reference, ctx) }));
+    for (const end of ends) requireExtantSite(ctx, end.reference);
+    const [fromEnd, toEnd] = ends as [typeof ends[number], typeof ends[number]];
+    const strand = action.strand ?? definiteStrand(fromEnd.acid, fromEnd.site)!;
+    const fromPoint: StrandPoint = { acid: fromEnd.acid.id, strand, at: fromEnd.site.at! };
+    const toPoint: StrandPoint = { acid: toEnd.acid.id, strand, at: toEnd.site.at! };
+
+    if (action.remove) {
+      const existing = joinLeaving(state, fromPoint);
+      if (!existing || existing.to.acid !== toPoint.acid || existing.to.at !== toPoint.at) {
+        ctx.fail(`no directed join from "${action.from}" to "${action.to}" on the ${strand} strand to remove`);
+      }
+      // Clear any single-strand break on the site that named the removed bond; refuse half-clearing a multi-strand break.
+      const naming = strand === 'top' ? fromEnd : toEnd;
+      const siteState = ctx.site(naming.reference);
+      if (siteState.lesion && BREAKS.includes(siteState.lesion)) {
+        const cut = lesionStrands(naming.acid, naming.site, siteState.lesion);
+        if (cut.includes(strand)) {
+          if (cut.length > 1) ctx.fail(`"${naming.reference}" carries a ${siteState.lesion}, which also cuts the ${otherStrand(strand)} strand; seal it first`);
+          delete siteState.lesion;
+        }
+      }
+      removeJoin(state, fromPoint, toPoint);
+      return;
+    }
+
+    // X3: at most one outgoing join from `from` and at most one incoming join to `to`.
+    const leaving = joinLeaving(state, fromPoint);
+    if (leaving) {
+      if (leaving.to.acid === toPoint.acid && leaving.to.at === toPoint.at) {
+        ctx.fail(`"${action.from}" is already joined to "${action.to}" on the ${strand} strand`);
+      }
+      ctx.fail(`the ${strand} strand of "${fromPoint.acid}" already continues to "${leaving.to.acid}" at "${action.from}" (${leaving.to.acid} ${leaving.to.at}); remove that join first`);
+    }
+    const arriving = joinArriving(state, toPoint);
+    if (arriving) {
+      ctx.fail(`the ${strand} strand of "${toPoint.acid}" is already continued from "${arriving.from.acid}" at "${action.to}" (${arriving.from.acid} ${arriving.from.at}); remove that join first`);
+    }
+
+    // Only the two nucleotides participating in the bond must exist (RFC 0009 §4): terminal ends are valid.
+    const source = fivePrimeSide(fromPoint);
+    if (source.index < 0 || source.index >= fromEnd.length) ctx.fail(`nothing on the 5′ side of "${action.from}" to join: it is at the 5′ end of "${fromEnd.acid.id}"`);
+    if (intervalAt(fromEnd.state.excised, source.index)) ctx.fail(`nothing to join at "${action.from}": nucleotide ${source.index} was excised`);
+    if (intervalAt(missingOn(fromEnd.state, strand), source.index)) ctx.fail(`nothing to join at "${action.from}": nucleotide ${source.index} is missing on the ${strand} strand`);
+
+    const destination = threePrimeSide(toPoint);
+    if (destination.index < 0 || destination.index >= toEnd.length) ctx.fail(`nothing on the 3′ side of "${action.to}" to join: it is at the 3′ end of "${toEnd.acid.id}"`);
+    if (intervalAt(toEnd.state.excised, destination.index)) ctx.fail(`nothing to join at "${action.to}": nucleotide ${destination.index} was excised`);
+    if (intervalAt(missingOn(toEnd.state, strand), destination.index)) ctx.fail(`nothing to join at "${action.to}": nucleotide ${destination.index} is missing on the ${strand} strand`);
+
+    // Atomic break clearing on `strand` (RFC 0008 D3 / RFC 0009 §4).
+    for (const { reference, acid, site } of ends) {
+      const siteState = ctx.site(reference);
+      if (!siteState.lesion || !BREAKS.includes(siteState.lesion)) continue;
+      const cut = lesionStrands(acid, site, siteState.lesion);
+      if (!cut.includes(strand)) continue;
+      if (cut.length > 1) ctx.fail(`"${reference}" carries a ${siteState.lesion}, which also cuts the ${otherStrand(strand)} strand; one strand is joined at a time: seal it first, or use a site on the ${strand} strand`);
+      delete siteState.lesion;
+    }
+
+    addJoin(state, fromPoint, toPoint);
   },
 });
 
@@ -1097,6 +1215,7 @@ export const builtinActions = [
   pair, unpair,
   exciseInterval,
   reconnectStrands,
+  joinStrands,
   recruit, invade,
   visibility('show', true, 'shows'),
   visibility('hide', false, 'hides'),
