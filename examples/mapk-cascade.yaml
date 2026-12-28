@@ -1,0 +1,221 @@
+# @author Álvaro Esteban Pérez
+# @category Cell signalling
+# @poster erk-activation
+schemaVersion: 7
+
+mechanism:
+  id: mapk-cascade
+  name: RAS–RAF–MEK–ERK (MAPK) signalling cascade
+  description: >
+    Mitogen-activated protein kinase (MAPK) signalling from the plasma membrane to the nucleus.
+    Upstream growth-factor signalling activates a receptor tyrosine kinase (RTK) and promotes GTP
+    loading of membrane-anchored RAS. Active RAS–GTP recruits and activates RAF, launching a
+    three-tier phosphorylation relay (RAF → MEK1/2 → ERK1/2) in the cytoplasm. Doubly
+    phosphorylated ERK1/2 translocates into the nucleus and phosphorylates the transcription factor
+    ELK1 to drive immediate-early gene expression. Schematic: extracellular ligand binding,
+    receptor dimerization, GRB2/SOS nucleotide exchange, RAF dimerization, scaffold proteins (such
+    as KSR) and dual-site phosphorylation stoichiometry are omitted; RAS, which is lipid-anchored
+    to the inner leaflet of the plasma membrane, is drawn on the membrane plane beside RTK.
+  references: [lavoie-2020, tavassoli-2016, reactome-mapk]
+
+compartments:
+  - membrane
+  - cytoplasm
+  - nucleus
+
+actors:
+  - id: rtk
+    type: protein
+    label: RTK
+    description: Transmembrane receptor tyrosine kinase that relays mitogenic cues across the plasma membrane.
+    color: "#5aa9a0"
+    compartment: membrane
+    initial: { visible: true, activity: inactive }
+    interfaces:
+      - { id: ras }
+  - id: ras
+    type: protein
+    label: RAS
+    description: Plasma-membrane-anchored small GTPase that acts as a molecular switch when loaded with GTP.
+    color: "#7c9cc4"
+    compartment: membrane
+    initial: { visible: true, activity: inactive }
+    interfaces:
+      - { id: rtk }
+      - { id: gtp }
+      - { id: raf }
+  - id: gtp
+    type: molecule
+    molecule: gtp
+    label: GTP
+    description: Guanine nucleotide cofactor that stabilizes RAS in its active signalling conformation.
+    compartment: cytoplasm
+    initial: { visible: false }
+    interfaces:
+      - { id: ras }
+  - id: raf
+    type: protein
+    label: RAF
+    description: MAPKKK (MAP3K) serine/threonine kinase recruited from the cytosol and activated by RAS–GTP.
+    color: "#8b78d0"
+    compartment: cytoplasm
+    position: { x: 645, y: 215 }   # layout only: keeps RAF in the upper cytoplasm beside RAS–GTP
+    initial: { visible: false, activity: inactive }
+    interfaces:
+      - { id: ras }
+      - { id: mek }
+  - id: mek
+    type: protein
+    label: MEK1/2
+    description: Dual-specificity MAPKK phosphorylated and activated by RAF in the cytoplasm.
+    color: "#d5839a"
+    compartment: cytoplasm
+    position: { x: 330, y: 285 }   # layout only: keeps MEK1/2 in the cytoplasmic cascade band clear of RAS–GTP
+    initial: { visible: false, activity: inactive }
+    interfaces:
+      - { id: raf }
+      - { id: erk }
+    sites:
+      - { id: s218, label: Ser218/222 }
+  - id: erk
+    type: protein
+    label: ERK1/2
+    description: Terminal MAPK effector phosphorylated by MEK1/2; enters the nucleus to regulate transcription.
+    color: "#8fae86"
+    compartment: cytoplasm
+    initial: { visible: false, activity: inactive }
+    interfaces:
+      - { id: mek }
+      - { id: elk1 }
+    sites:
+      - { id: t202, label: Thr202/Tyr204 }
+  - id: elk1
+    type: protein
+    label: ELK1
+    description: Nuclear ETS-domain transcription factor activated by ERK-mediated phosphorylation.
+    color: "#dca064"
+    compartment: nucleus
+    initial: { visible: true, activity: inactive }
+    interfaces:
+      - { id: erk }
+    sites:
+      - { id: s383, label: Ser383 }
+
+steps:
+  - id: resting
+    title: Resting state
+    summary: Inactive RTK and RAS at the plasma membrane, and inactive ELK1 in the nucleus
+    description: >
+      In the absence of mitogenic stimulation, the receptor tyrosine kinase and membrane-anchored
+      RAS remain inactive at the plasma membrane, and ELK1 sits inactive in the nucleus.
+    keyEvents:
+      - RTK and RAS rest in their inactive states at the plasma membrane
+      - Nuclear ELK1 is unphosphorylated and inactive
+    references: [lavoie-2020]
+    actions: []
+
+  - id: ras-activation
+    title: Receptor activation and RAS–GTP loading
+    summary: Mitogenic activation of RTK promotes GTP loading and activation of RAS
+    description: >
+      Upstream growth-factor stimulation activates the receptor tyrosine kinase, which via GRB2 and
+      the guanine nucleotide exchange factor SOS (omitted) loads RAS with GTP to lock it in its
+      active signalling conformation.
+    keyEvents:
+      - RTK switches to its active state and couples to RAS
+      - GTP binds RAS on the cytoplasmic face, activating it
+    references: [lavoie-2020, reactome-mapk]
+    actions:
+      - { type: activate, actor: rtk }
+      - { type: bind, actor: ras, interface: rtk, target: rtk, targetInterface: ras }
+      - { type: bind, actor: gtp, interface: ras, target: ras, targetInterface: gtp }
+      - { type: activate, actor: ras, by: gtp }
+
+  - id: raf-recruitment
+    title: RAF recruitment and activation
+    summary: Active RAS–GTP recruits RAF to the plasma membrane
+    description: >
+      RAS–GTP engages the RAS-binding domain of RAF, recruiting RAF from the cytoplasm to the
+      plasma membrane where relief of autoinhibition and dimerization (not shown) activate its
+      kinase domain.
+    keyEvents:
+      - RAF is recruited to active RAS–GTP at the cytoplasmic face of the membrane
+      - Membrane recruitment activates the RAF kinase domain
+    references: [lavoie-2020, reactome-mapk]
+    actions:
+      - { type: recruit, actor: raf, interface: ras, target: ras, targetInterface: raf }
+      - { type: activate, actor: raf, by: ras }
+
+  - id: mek-phosphorylation
+    title: MEK1/2 phosphorylation by RAF
+    summary: Active RAF phosphorylates and activates MEK1/2
+    description: >
+      Active RAF binds MEK1/2 and phosphorylates two conserved activation-loop serines
+      (Ser218/222, shown as one site), switching on MEK1/2 dual-specificity kinase activity.
+    keyEvents:
+      - MEK1/2 docks on active RAF
+      - RAF phosphorylates MEK1/2 on its activation loop and activates it
+    references: [lavoie-2020, reactome-mapk]
+    actions:
+      - { type: recruit, actor: mek, interface: raf, target: raf, targetInterface: mek }
+      - { type: phosphorylate, actor: mek, site: s218, by: raf }
+      - { type: activate, actor: mek, by: raf }
+
+  - id: erk-activation
+    title: ERK1/2 phosphorylation by MEK1/2
+    summary: Activated MEK1/2 phosphorylates and activates ERK1/2 in the cytoplasm
+    description: >
+      Activated MEK1/2 releases from RAF into the cytoplasm and binds ERK1/2, phosphorylating the
+      activation-loop Thr202/Tyr204 motif (shown as one site) to fully activate ERK1/2.
+    keyEvents:
+      - Active MEK1/2 engages ERK1/2 in the cytoplasm
+      - MEK1/2 phosphorylates and activates ERK1/2
+    references: [lavoie-2020, reactome-mapk]
+    actions:
+      - { type: unbind, actor: mek, interface: raf }
+      - { type: bind, actor: erk, interface: mek, target: mek, targetInterface: erk }
+      - { type: phosphorylate, actor: erk, site: t202, by: mek }
+      - { type: activate, actor: erk, by: mek }
+
+  - id: nuclear-translocation
+    title: Nuclear translocation of ERK1/2
+    summary: Phosphorylated ERK1/2 dissociates from MEK1/2 and enters the nucleus
+    description: >
+      Activation-loop phosphorylation releases ERK1/2 from cytoplasmic anchors including MEK1/2,
+      exposing its nuclear translocation signal so active ERK1/2 enters the nucleus.
+    keyEvents:
+      - Active ERK1/2 dissociates from MEK1/2
+      - Phosphorylated ERK1/2 translocates from the cytoplasm into the nucleus
+    references: [lavoie-2020]
+    actions:
+      - { type: unbind, actor: erk, interface: mek }
+      - { type: translocate, actor: erk, to: nucleus }
+
+  - id: elk1-activation
+    title: ELK1 phosphorylation and activation
+    summary: Nuclear ERK1/2 phosphorylates the transcription factor ELK1
+    description: >
+      Inside the nucleus, active ERK1/2 docks on the ETS-family transcription factor ELK1 and
+      phosphorylates its C-terminal transactivation domain (including Ser383), activating ELK1 to
+      recruit Mediator and stimulate immediate-early target genes such as FOS.
+    keyEvents:
+      - Nuclear ERK1/2 binds ELK1
+      - ERK1/2 phosphorylates ELK1 at Ser383 and activates it
+    references: [lavoie-2020, tavassoli-2016]
+    actions:
+      - { type: bind, actor: erk, interface: elk1, target: elk1, targetInterface: erk }
+      - { type: phosphorylate, actor: elk1, site: s383, by: erk }
+      - { type: activate, actor: elk1, by: erk }
+
+references:
+  - id: lavoie-2020
+    citation: Lavoie, Gagnon & Therrien (2020) Nat Rev Mol Cell Biol
+    pmid: "32576977"
+    doi: 10.1038/s41580-020-0255-7
+  - id: tavassoli-2016
+    citation: Mylona, Theillet, Foster, Cheng, Miralles, Bates, Selenko & Treisman (2016) Science
+    pmid: "27738173"
+    doi: 10.1126/science.aad1872
+  - id: reactome-mapk
+    citation: RAF/MAP kinase cascade
+    reactome: R-HSA-5673001

@@ -1,0 +1,248 @@
+# @author Álvaro Esteban Pérez
+# @category Cell signalling
+# @poster apoptosome
+schemaVersion: 7
+
+mechanism:
+  id: intrinsic-apoptosis
+  name: Intrinsic (mitochondrial) apoptosis
+  description: >
+    Programmed cell death initiated by intracellular stress through mitochondrial outer membrane
+    permeabilization (MOMP). Pro-apoptotic BH3-only stress sensors activate BAX and BAK; cytosolic
+    BAX translocates to the outer mitochondrial membrane and oligomerizes with resident BAK into
+    a permeabilizing pore. Cytochrome c escapes from the mitochondrial intermembrane space into
+    the cytosol, where it binds Apaf-1 together with dATP/ATP to assemble the apoptosome. The
+    apoptosome recruits and activates initiator procaspase-9, which in turn activates executioner
+    caspase-3. Schematic: anti-apoptotic BCL-2 proteins, heptameric apoptosome stoichiometry and
+    proteolytic cleavage fragments of caspases are abstracted; the single bilayer shows the cytosol
+    below it without a separate intermembrane-space band, so cytochrome c release is represented by
+    translocation from the mitochondrial compartment into the cytoplasm.
+  references: [singh-2019, tait-2010, reactome-apoptosis]
+
+compartments:
+  - cytoplasm
+  - { id: omm, kind: membrane, label: Outer mitochondrial membrane }
+  - { id: ims, kind: mitochondrion, label: Mitochondrial intermembrane space }
+
+actors:
+  - id: bh3
+    type: protein
+    label: BH3-only
+    description: Stress-induced pro-apoptotic BH3-only protein (such as BID, BIM or PUMA) that activates BAX and BAK.
+    color: "#e0a03c"
+    compartment: cytoplasm
+    initial: { visible: false, activity: active }
+    interfaces:
+      - { id: effector }
+  - id: bax
+    type: protein
+    label: BAX
+    description: Cytosolic BCL-2 family effector that inserts into the outer mitochondrial membrane upon activation.
+    color: "#d5839a"
+    compartment: cytoplasm
+    copies: 2
+    initial: { visible: true, activity: inactive }
+    interfaces:
+      - { id: bh3 }
+      - { id: pore, valence: 2 }
+  - id: bak
+    type: protein
+    label: BAK
+    description: Resident outer mitochondrial membrane effector that co-oligomerizes with BAX to form MOMP pores.
+    color: "#c06c84"
+    compartment: omm
+    initial: { visible: true, activity: inactive }
+    interfaces:
+      - { id: pore }
+  - id: cytc
+    type: protein
+    label: Cytochrome c
+    description: Intermembrane-space electron carrier released into the cytosol upon MOMP to trigger apoptosome assembly.
+    color: "#fb923c"
+    compartment: ims
+    initial: { visible: false }
+    interfaces:
+      - { id: apaf1 }
+  - id: apaf1
+    type: protein
+    label: Apaf-1
+    description: Apoptotic protease activating factor 1; unfolds and oligomerizes into the apoptosome upon binding cytochrome c and dATP/ATP.
+    color: "#7c9cc4"
+    compartment: cytoplasm
+    position: { x: 420, y: 445 }   # layout only: anchors the apoptosome below the outer mitochondrial membrane
+    initial: { visible: false, activity: inactive }
+    interfaces:
+      - { id: cytc }
+      - { id: nucleotide }
+      - { id: card }
+  - id: atp
+    type: molecule
+    molecule: atp
+    label: dATP/ATP
+    description: Nucleotide cofactor required for Apaf-1 activation and apoptosome assembly.
+    compartment: cytoplasm
+    initial: { visible: false }
+    interfaces:
+      - { id: apaf1 }
+  - id: casp9
+    type: protein
+    label: Caspase-9
+    description: Initiator caspase recruited as procaspase-9 to the apoptosome CARD domain and activated by dimerization.
+    color: "#8b78d0"
+    compartment: cytoplasm
+    position: { x: 300, y: 445 }   # layout only: keeps caspase-9 beside Apaf-1 below the mitochondrial membrane
+    initial: { visible: false, activity: inactive }
+    interfaces:
+      - { id: apaf1 }
+      - { id: substrate }
+  - id: casp3
+    type: protein
+    label: Caspase-3
+    description: Executioner caspase proteolytically activated by caspase-9 to cleave cellular substrates.
+    color: "#5aa9a0"
+    compartment: cytoplasm
+    initial: { visible: false, activity: inactive }
+    interfaces:
+      - { id: casp9 }
+
+steps:
+  - id: homeostasis
+    title: Healthy mitochondrial membrane
+    summary: Inactive BAX resides in the cytosol and inactive BAK in the outer membrane
+    description: >
+      Under basal conditions, anti-apoptotic BCL-2 proteins (not shown) hold the effectors BAX and
+      BAK in check. Monomeric BAX stays soluble in the cytoplasm while BAK sits inactive in the
+      outer mitochondrial membrane.
+    keyEvents:
+      - BAX monomers are inactive in the cytoplasm
+      - BAK sits inactive in the outer mitochondrial membrane
+    references: [singh-2019]
+    actions: []
+
+  - id: stress-activation
+    title: Cellular stress and BAX/BAK activation
+    summary: Stress-induced BH3-only proteins activate BAX and BAK
+    description: >
+      Severe DNA damage, ER stress or growth-factor withdrawal induces pro-apoptotic BH3-only
+      proteins, which neutralize anti-apoptotic guardians and directly trigger conformational
+      activation of BAX and BAK.
+    keyEvents:
+      - A BH3-only sensor engages cytosolic BAX
+      - BAX and resident BAK switch to their active conformations
+    references: [singh-2019, reactome-apoptosis]
+    actions:
+      - { type: show, actor: bh3 }
+      - { type: bind, actor: bh3, interface: effector, target: "bax#1", targetInterface: bh3 }
+      - parallel:
+          - { type: activate, actor: "bax#1", by: bh3 }
+          - { type: activate, actor: "bax#2", by: bh3 }
+          - { type: activate, actor: bak, by: bh3 }
+
+  - id: momp
+    title: BAX translocation and MOMP pore assembly
+    summary: Activated BAX inserts into the outer mitochondrial membrane and oligomerizes with BAK
+    description: >
+      Once activated, BAX releases the BH3-only trigger, translocates to the outer mitochondrial
+      membrane and oligomerizes with BAK to form pores that permeabilize the membrane (MOMP), the
+      point of no return in intrinsic apoptosis.
+    keyEvents:
+      - Both BAX copies translocate from the cytoplasm to the outer mitochondrial membrane
+      - BAX and BAK oligomerize in the bilayer to permeabilize the membrane
+    references: [tait-2010, singh-2019]
+    actions:
+      - { type: unbind, actor: bh3 }
+      - { type: hide, actor: bh3 }
+      - parallel:
+          - { type: translocate, actor: "bax#1", to: omm }
+          - { type: translocate, actor: "bax#2", to: omm }
+      - { type: bind, actor: "bax#1", interface: pore, target: bak, targetInterface: pore }
+      - { type: bind, actor: "bax#2", interface: pore, target: "bax#1", targetInterface: pore }
+
+  - id: cytochrome-c-release
+    title: Cytochrome c release
+    summary: Cytochrome c escapes from the mitochondrial intermembrane space to the cytoplasm
+    description: >
+      Permeabilization of the outer mitochondrial membrane allows soluble intermembrane-space
+      proteins, notably cytochrome c, to diffuse into the cytoplasm.
+    keyEvents:
+      - Cytochrome c crosses the permeabilized outer mitochondrial membrane
+      - Released cytochrome c accumulates in the cytoplasm
+    references: [tait-2010, reactome-apoptosis]
+    actions:
+      - { type: show, actor: cytc }
+      - { type: translocate, actor: cytc, to: cytoplasm, by: bak }
+
+  - id: apoptosome
+    title: Apoptosome assembly
+    summary: Cytosolic cytochrome c and dATP/ATP activate Apaf-1
+    description: >
+      In the cytoplasm, cytochrome c binds the WD40 domain of Apaf-1, prompting dATP/ATP binding
+      and unfolding of Apaf-1 into the active apoptosome platform (a heptameric wheel in cells,
+      represented here as one active unit).
+    keyEvents:
+      - Cytochrome c binds Apaf-1 in the cytoplasm
+      - dATP/ATP binds Apaf-1 and switches the apoptosome on
+    references: [tait-2010, reactome-apoptosis]
+    actions:
+      - { type: show, actor: apaf1 }
+      - { type: bind, actor: cytc, interface: apaf1, target: apaf1, targetInterface: cytc }
+      - { type: bind, actor: atp, interface: apaf1, target: apaf1, targetInterface: nucleotide }
+      - { type: activate, actor: apaf1, by: cytc }
+
+  - id: caspase-9
+    title: Procaspase-9 recruitment and activation
+    summary: The apoptosome recruits and activates initiator caspase-9
+    description: >
+      The exposed CARD domain of active Apaf-1 recruits initiator procaspase-9 from the cytosol.
+      Proximity-induced dimerization on the apoptosome activates caspase-9 (the nucleotide cofactor
+      is hidden here to keep the cytosolic complex readable).
+    keyEvents:
+      - Procaspase-9 docks onto the CARD interface of Apaf-1
+      - Apoptosome-bound caspase-9 becomes catalytically active
+    references: [singh-2019, reactome-apoptosis]
+    actions:
+      - { type: unbind, actor: atp }
+      - { type: hide, actor: atp }
+      - { type: recruit, actor: casp9, interface: apaf1, target: apaf1, targetInterface: card }
+      - { type: activate, actor: casp9, by: apaf1 }
+
+  - id: caspase-3
+    title: Executioner caspase-3 activation
+    summary: Active caspase-9 engages and activates caspase-3
+    description: >
+      Active caspase-9 binds and proteolytically activates procaspase-3 (cleavage fragments are
+      represented by the transition to the active state).
+    keyEvents:
+      - Procaspase-3 engages active caspase-9 on the apoptosome
+      - Caspase-9 activates executioner caspase-3
+    references: [tait-2010, reactome-apoptosis]
+    actions:
+      - { type: show, actor: casp3 }
+      - { type: bind, actor: casp3, interface: casp9, target: casp9, targetInterface: substrate }
+      - { type: activate, actor: casp3, by: casp9 }
+
+  - id: execution
+    title: Execution phase
+    summary: Active caspase-3 is released into the cytosol to dismantle the cell
+    description: >
+      Released into the cytoplasm, active caspase-3 cleaves structural, signalling and DNA-repair
+      substrates across the cell, executing controlled apoptotic dismantling.
+    keyEvents:
+      - Active caspase-3 dissociates from caspase-9
+      - Free executioner caspase-3 is ready to cleave cellular substrates
+    references: [singh-2019, tait-2010]
+    actions:
+      - { type: unbind, actor: casp3, interface: casp9 }
+
+references:
+  - id: singh-2019
+    citation: Singh, Letai & Sarosiek (2019) Nat Rev Mol Cell Biol
+    pmid: "30655553"
+    doi: 10.1038/s41580-018-0089-8
+  - id: tait-2010
+    citation: Tait & Green (2010) Nat Rev Mol Cell Biol
+    pmid: "20683470"
+    doi: 10.1038/nrm2952
+  - id: reactome-apoptosis
+    citation: Intrinsic Pathway for Apoptosis
+    reactome: R-HSA-109606
