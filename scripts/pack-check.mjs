@@ -83,7 +83,7 @@ const packageImports = entry => {
   const visit = file => {
     if (seen.has(file)) return;
     seen.add(file);
-    for (const [, specifier] of readFileSync(file, 'utf8').matchAll(/(?:import|export)[^'"]*?from\s*["']([^"']+)["']/g)) {
+    for (const [, specifier] of readFileSync(file, 'utf8').matchAll(/(?:import|export)[^'"]*?from\\s*["']([^"']+)["']/g)) {
       if (specifier.startsWith('.')) visit(join(dirname(file), specifier)); else found.add(specifier);
     }
   };
